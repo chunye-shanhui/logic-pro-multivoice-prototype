@@ -1,0 +1,3916 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Logic Pro — Multi-Voice Piano Roll Focus Prototype</title>
+<style>
+  :root {
+    --bg-window: #1e1e21;
+    --bg-bar: #2b2b2f;
+    --bg-bar-top: #323236;
+    --bg-bar-bot: #252528;
+    --bg-panel: #232326;
+    --bg-panel-deep: #1b1b1e;
+    --bg-control: #36363b;
+    --bg-control-hover: #424248;
+    --bg-control-active: #1b74e4;
+    --border-dark: #121214;
+    --border-mid: #3a3a40;
+    --border-light: #4a4a52;
+    --text-primary: #e8e8ec;
+    --text-secondary: #a2a2aa;
+    --text-muted: #707078;
+    --accent-blue: #1e7ff5;
+    --accent-blue-glow: rgba(30, 127, 245, 0.35);
+    --accent-yellow: #d4a61a;
+    --accent-green: #38b853;
+    --accent-purple: #8445e6;
+    --accent-red: #e04848;
+    --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+    --font-mono: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-window);
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    font-size: 11px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ==================== TOP CONTROL BAR ==================== */
+  .top-control-bar {
+    height: 44px;
+    min-height: 44px;
+    background: linear-gradient(180deg, #36363b 0%, #2a2a2e 100%);
+    border-bottom: 1px solid var(--border-dark);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    gap: 10px;
+  }
+
+  .top-left, .top-center, .top-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .traffic-lights {
+    display: flex;
+    gap: 7px;
+    margin-right: 8px;
+  }
+  .traffic-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+  }
+  .dot-red { background: #ff5f57; }
+  .dot-yellow { background: #febc2e; }
+  .dot-green { background: #28c840; }
+
+  .logic-btn {
+    height: 24px;
+    min-width: 26px;
+    padding: 0 7px;
+    border-radius: 4px;
+    border: 1px solid #18181b;
+    background: linear-gradient(180deg, #434349 0%, #343439 100%);
+    color: #d4d4da;
+    font-family: var(--font-ui);
+    font-size: 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+    transition: background 0.1s, border-color 0.1s;
+    white-space: nowrap;
+  }
+  .logic-btn:hover {
+    background: linear-gradient(180deg, #4d4d54 0%, #3d3d43 100%);
+    color: #fff;
+  }
+  .logic-btn:active {
+    background: #2c2c31;
+  }
+  .logic-btn.active-blue {
+    background: linear-gradient(180deg, #2b89ff 0%, #1668d4 100%);
+    border-color: #0e4da3;
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 0 8px rgba(30,127,245,0.35);
+  }
+  .logic-btn.active-green {
+    background: linear-gradient(180deg, #43c861 0%, #2a9b43 100%);
+    border-color: #1f7332;
+    color: #fff;
+  }
+  .logic-btn.active-yellow {
+    background: linear-gradient(180deg, #e0b422 0%, #b58d12 100%);
+    border-color: #82650c;
+    color: #141416;
+    font-weight: 600;
+  }
+  .logic-btn.active-purple {
+    background: linear-gradient(180deg, #9858f5 0%, #6d2fd4 100%);
+    border-color: #4f1fa3;
+    color: #fff;
+  }
+
+  .btn-group {
+    display: inline-flex;
+    align-items: center;
+  }
+  .btn-group .logic-btn {
+    border-radius: 0;
+    margin-left: -1px;
+  }
+  .btn-group .logic-btn:first-child {
+    border-radius: 4px 0 0 4px;
+    margin-left: 0;
+  }
+  .btn-group .logic-btn:last-child {
+    border-radius: 0 4px 4px 0;
+  }
+
+  /* Transport LCD */
+  .lcd-display {
+    height: 32px;
+    background: linear-gradient(180deg, #101318 0%, #171c24 100%);
+    border: 1px solid #090b0e;
+    box-shadow: inset 0 1px 4px rgba(0,0,0,0.75), 0 1px 0 rgba(255,255,255,0.08);
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 14px;
+    font-family: var(--font-mono);
+  }
+  .lcd-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.1;
+  }
+  .lcd-val {
+    font-size: 13px;
+    font-weight: 500;
+    color: #dceeff;
+    letter-spacing: 0.4px;
+  }
+  .lcd-label {
+    font-size: 9px;
+    color: #6b8199;
+    font-family: var(--font-ui);
+    margin-top: 1px;
+  }
+  .lcd-sep {
+    width: 1px;
+    height: 20px;
+    background: rgba(255,255,255,0.08);
+  }
+  .lcd-tempo {
+    cursor: ns-resize;
+  }
+  .lcd-tempo:hover .lcd-val {
+    color: #64b5ff;
+  }
+
+  .vol-slider-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--text-secondary);
+  }
+
+  /* ==================== TRACKS AREA (COMPACT TOP PANE) ==================== */
+  .tracks-section {
+    display: flex;
+    flex-direction: column;
+    height: 158px;
+    min-height: 80px;
+    background: #1b1b1e;
+    border-bottom: 2px solid #0e0e10;
+    transition: height 0.16s ease;
+    overflow: hidden;
+  }
+  .tracks-section.collapsed {
+    height: 0;
+    min-height: 0;
+    border-bottom: none;
+  }
+
+  .sub-toolbar {
+    height: 28px;
+    min-height: 28px;
+    background: linear-gradient(180deg, #2f2f34 0%, #26262a 100%);
+    border-bottom: 1px solid var(--border-dark);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .sub-toolbar-left, .sub-toolbar-center, .sub-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .menu-trigger {
+    background: transparent;
+    border: 1px solid transparent;
+    color: #cfcfd6;
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .menu-trigger:hover {
+    background: rgba(255,255,255,0.07);
+    color: #fff;
+  }
+
+  .tracks-body {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  .tracks-headers {
+    width: 224px;
+    min-width: 224px;
+    background: #252529;
+    border-right: 1px solid var(--border-dark);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .track-header-row {
+    height: 32px;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #18181b;
+    padding-right: 6px;
+    background: #28282c;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .track-header-row:hover {
+    background: #303036;
+  }
+  .track-header-row.active-track {
+    background: #353842;
+  }
+
+  .track-color-strip {
+    width: 5px;
+    height: 100%;
+    margin-right: 6px;
+    flex-shrink: 0;
+  }
+  .track-num {
+    width: 14px;
+    font-size: 10px;
+    color: var(--text-muted);
+    text-align: right;
+    margin-right: 6px;
+  }
+  .track-icon {
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    margin-right: 6px;
+    flex-shrink: 0;
+  }
+  .track-name-col {
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .track-title {
+    font-size: 11px;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .track-header-row.active-track .track-title {
+    font-weight: 600;
+    color: #fff;
+  }
+  .track-ms-btns {
+    display: flex;
+    gap: 3px;
+    margin-left: 4px;
+  }
+  .mini-ms {
+    width: 17px;
+    height: 17px;
+    border-radius: 3px;
+    border: 1px solid #17171a;
+    background: #36363c;
+    color: #a6a6b0;
+    font-size: 9px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+  .mini-ms:hover { color: #fff; background: #44444c; }
+  .mini-ms.muted { background: #1e7ff5; color: #fff; border-color: #1258b0; }
+  .mini-ms.soloed { background: #d4a61a; color: #111; border-color: #9e7b10; }
+
+  .tracks-canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: #1b1b1e;
+  }
+  #tracksCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ==================== PIANO ROLL EDITOR ==================== */
+  .editor-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #1f1f22;
+  }
+
+  .editor-tabs-bar {
+    height: 26px;
+    min-height: 26px;
+    background: #252529;
+    border-bottom: 1px solid var(--border-dark);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+  }
+
+  .editor-tabs-center {
+    display: flex;
+    align-items: center;
+    background: #1a1a1d;
+    border: 1px solid #111113;
+    border-radius: 4px;
+    padding: 1px;
+    gap: 1px;
+  }
+  .editor-tab {
+    padding: 2px 12px;
+    border-radius: 3px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    font-family: var(--font-ui);
+  }
+  .editor-tab.active {
+    background: var(--accent-blue);
+    color: #fff;
+    font-weight: 500;
+  }
+
+  /* ==================== HERO FEATURE: TOP-RIGHT VOICE FOCUS CLUSTER ==================== */
+  .pr-toolbar {
+    height: 34px;
+    min-height: 34px;
+    background: linear-gradient(180deg, #313136 0%, #27272b 100%);
+    border-bottom: 1px solid var(--border-dark);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    gap: 8px;
+    position: relative;
+    z-index: 40;
+  }
+
+  .voice-focus-cluster {
+    display: inline-flex;
+    align-items: center;
+    background: #1e1e22;
+    border: 1px solid #484852;
+    border-radius: 6px;
+    padding: 2px;
+    gap: 3px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06);
+    position: relative;
+  }
+  .voice-focus-cluster.focus-on {
+    border-color: rgba(30, 127, 245, 0.75);
+    box-shadow: 0 0 0 1px rgba(30, 127, 245, 0.2), 0 2px 8px rgba(0,0,0,0.35);
+  }
+
+  .voice-selector-btn {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 4px;
+    border: none;
+    background: linear-gradient(180deg, #3a3a41 0%, #2e2e34 100%);
+    color: #f0f0f5;
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    min-width: 158px;
+    max-width: 210px;
+    justify-content: space-between;
+  }
+  .voice-selector-btn:hover {
+    background: linear-gradient(180deg, #45454e 0%, #37373f 100%);
+  }
+  .voice-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    box-shadow: 0 0 5px currentColor;
+  }
+  .voice-btn-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .focus-toggle-btn {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #b4b4be;
+    font-family: var(--font-ui);
+    font-size: 11px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .focus-toggle-btn:hover {
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+  }
+  .focus-toggle-btn.active {
+    background: linear-gradient(180deg, #2b89ff 0%, #1668d4 100%);
+    border-color: #0e4da3;
+    color: #fff;
+    font-weight: 500;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22);
+  }
+
+  .color-mode-btn {
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 4px;
+    border: none;
+    background: #2f2f35;
+    color: #c8c8d2;
+    font-family: var(--font-ui);
+    font-size: 10.5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .color-mode-btn:hover {
+    background: #3d3d45;
+    color: #fff;
+  }
+
+  /* ==================== MACOS POPOVER FOR VOICE SELECTOR ==================== */
+  .voice-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 316px;
+    background: rgba(34, 34, 39, 0.97);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid #4c4c56;
+    border-radius: 8px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.65), 0 0 0 0.5px rgba(255,255,255,0.08) inset;
+    padding: 8px;
+    display: none;
+    flex-direction: column;
+    gap: 7px;
+    z-index: 200;
+  }
+  .voice-popover.open {
+    display: flex;
+  }
+
+  .popover-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .popover-search {
+    width: 100%;
+    height: 25px;
+    background: #1a1a1e;
+    border: 1px solid #3c3c44;
+    border-radius: 5px;
+    color: #f0f0f5;
+    padding: 0 8px 0 24px;
+    font-size: 11px;
+    font-family: var(--font-ui);
+    outline: none;
+  }
+  .popover-search:focus {
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 0 2px rgba(30,127,245,0.25);
+  }
+  .popover-search-icon {
+    position: absolute;
+    left: 7px;
+    color: var(--text-muted);
+    pointer-events: none;
+    font-size: 11px;
+  }
+
+  .popover-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 4px;
+    color: var(--text-muted);
+    font-size: 10px;
+  }
+
+  .popover-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .popover-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 6px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background 0.08s;
+    gap: 6px;
+  }
+  .popover-item:hover {
+    background: rgba(255,255,255,0.07);
+  }
+  .popover-item.active {
+    background: rgba(30, 127, 245, 0.22);
+    box-shadow: inset 0 0 0 1px rgba(30, 127, 245, 0.55);
+  }
+
+  .popover-item-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    overflow: hidden;
+    flex: 1;
+  }
+  .popover-key-hint {
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    background: rgba(255,255,255,0.08);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .popover-item.active .popover-key-hint {
+    background: var(--accent-blue);
+    color: #fff;
+  }
+  .popover-item-info {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .popover-item-name {
+    font-size: 11.5px;
+    color: #eeeef4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .popover-item.active .popover-item-name {
+    font-weight: 600;
+    color: #fff;
+  }
+  .popover-item-meta {
+    font-size: 9.5px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+  }
+  .popover-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .eye-btn {
+    width: 22px;
+    height: 20px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #c8c8d2;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+  .eye-btn:hover {
+    background: rgba(255,255,255,0.1);
+  }
+  .eye-btn.hidden-voice {
+    color: #55555e;
+    opacity: 0.55;
+  }
+
+  .popover-divider {
+    height: 1px;
+    background: rgba(255,255,255,0.09);
+    margin: 2px 0;
+  }
+
+  .popover-setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 4px;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .popover-checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 4px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .popover-checkbox-row input {
+    accent-color: var(--accent-blue);
+    margin: 0;
+  }
+
+  /* ==================== PIANO ROLL BODY ==================== */
+  .pr-body {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* Left Logic Inspector */
+  .pr-inspector {
+    width: 224px;
+    min-width: 224px;
+    background: #242428;
+    border-right: 1px solid var(--border-dark);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 8px 10px;
+    gap: 10px;
+  }
+  .pr-inspector.hidden {
+    display: none;
+  }
+
+  .inspector-region-card {
+    background: #1d1d21;
+    border: 1px solid #35353c;
+    border-radius: 5px;
+    padding: 7px 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .inspector-region-badge {
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .inspector-region-text {
+    overflow: hidden;
+  }
+  .inspector-region-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .inspector-region-sub {
+    font-size: 10px;
+    color: var(--text-secondary);
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .inspector-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+  }
+  .inspector-section:last-child {
+    border-bottom: none;
+  }
+  .inspector-sec-title {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #b8b8c2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .inspector-voice-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .insp-voice-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 6px;
+    border-radius: 4px;
+    background: #1d1d21;
+    border: 1px solid transparent;
+    cursor: pointer;
+    gap: 6px;
+  }
+  .insp-voice-row:hover {
+    background: #2b2b31;
+  }
+  .insp-voice-row.active {
+    background: rgba(30, 127, 245, 0.2);
+    border-color: rgba(30, 127, 245, 0.65);
+  }
+  .insp-voice-row.dimmed-row {
+    opacity: 0.72;
+  }
+
+  .logic-select {
+    height: 22px;
+    background: #1b1b1f;
+    border: 1px solid #3c3c44;
+    border-radius: 4px;
+    color: #e4e4ec;
+    font-size: 11px;
+    padding: 0 6px;
+    font-family: var(--font-ui);
+    outline: none;
+  }
+
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .slider-label-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--text-secondary);
+  }
+
+  input[type="range"].logic-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 2px;
+    background: #151518;
+    outline: none;
+  }
+  input[type="range"].logic-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #e8e8ee;
+    border: 1px solid #141416;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.6);
+  }
+  input[type="range"].logic-range.blue-track {
+    background: linear-gradient(90deg, var(--accent-blue) var(--pct, 50%), #151518 var(--pct, 50%));
+  }
+
+  /* ==================== PIANO ROLL CANVAS AREA ==================== */
+  .pr-workspace {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    background: #1b1b1e;
+  }
+
+  .pr-main-canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+  #pianoRollCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: default;
+  }
+
+  /* Bottom Automation / MIDI Draw Lane */
+  .cc-section {
+    height: 124px;
+    min-height: 100px;
+    border-top: 1px solid #0e0e10;
+    background: #1d1d21;
+    display: flex;
+    overflow: hidden;
+  }
+  .cc-section.hidden {
+    display: none;
+  }
+
+  .cc-sidebar {
+    width: 58px;
+    min-width: 58px;
+    background: #26262a;
+    border-right: 1px solid var(--border-dark);
+    display: flex;
+    flex-direction: column;
+    padding: 5px 4px;
+    gap: 4px;
+  }
+  .cc-lane-btn {
+    width: 100%;
+    padding: 4px 2px;
+    border-radius: 3px;
+    border: 1px solid #35353c;
+    background: #1f1f23;
+    color: var(--text-secondary);
+    font-size: 9.5px;
+    text-align: center;
+    cursor: pointer;
+    font-family: var(--font-ui);
+  }
+  .cc-lane-btn.active {
+    background: var(--accent-blue);
+    border-color: #1359b3;
+    color: #fff;
+    font-weight: 600;
+  }
+  .cc-canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+  #ccCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ==================== STATUS / HINT BAR ==================== */
+  .status-bar {
+    height: 22px;
+    min-height: 22px;
+    background: #232327;
+    border-top: 1px solid var(--border-dark);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    font-size: 10.5px;
+    color: var(--text-secondary);
+  }
+  .status-pills {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .kbd {
+    display: inline-block;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: #34343a;
+    border: 1px solid #484852;
+    color: #e2e2ea;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    margin: 0 2px;
+  }
+
+  /* ==================== FLOATING TOAST ==================== */
+  .toast {
+    position: fixed;
+    bottom: 34px;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    background: rgba(24, 24, 28, 0.94);
+    border: 1px solid #4a4a54;
+    color: #f4f4fa;
+    padding: 6px 14px;
+    border-radius: 18px;
+    font-size: 11.5px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s, transform 0.18s;
+    z-index: 400;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ==================== PROPOSAL SPEC MODAL ==================== */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.62);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 500;
+  }
+  .modal-backdrop.open {
+    display: flex;
+  }
+  .modal-card {
+    width: min(720px, 90vw);
+    max-height: 82vh;
+    background: #25252a;
+    border: 1px solid #4b4b55;
+    border-radius: 10px;
+    box-shadow: 0 22px 60px rgba(0,0,0,0.7);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-header {
+    padding: 12px 16px;
+    background: #2d2d33;
+    border-bottom: 1px solid #161619;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+  }
+  .modal-body {
+    padding: 14px 18px;
+    overflow-y: auto;
+    line-height: 1.65;
+    font-size: 12px;
+    color: #d6d6de;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .modal-body h3 {
+    margin: 12px 0 6px;
+    color: #fff;
+    font-size: 13px;
+  }
+  .modal-body ul {
+    margin: 4px 0 10px 18px;
+    padding: 0;
+  }
+  .modal-footer {
+    padding: 10px 16px;
+    background: #222226;
+    border-top: 1px solid #161619;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  /* View Dropdown Menu */
+  .dropdown-menu {
+    position: absolute;
+    top: calc(100% + 3px);
+    left: 0;
+    min-width: 190px;
+    background: rgba(34,34,39,0.97);
+    backdrop-filter: blur(16px);
+    border: 1px solid #4a4a54;
+    border-radius: 6px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.6);
+    padding: 4px;
+    display: none;
+    flex-direction: column;
+    z-index: 250;
+  }
+  .dropdown-menu.open {
+    display: flex;
+  }
+  .dropdown-item {
+    padding: 5px 10px;
+    border-radius: 4px;
+    color: #e4e4ec;
+    font-size: 11px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .dropdown-item:hover {
+    background: var(--accent-blue);
+    color: #fff;
+  }
+  .dropdown-sep {
+    height: 1px;
+    background: rgba(255,255,255,0.09);
+    margin: 4px 0;
+  }
+
+  .pos-readout {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: #a8a8b4;
+    min-width: 100px;
+    text-align: right;
+  }
+
+  .zoom-mini {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 68px;
+  }
+
+  /* Subtle scrollbar */
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: #1c1c20; }
+  ::-webkit-scrollbar-thumb { background: #42424a; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #555560; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- ==================== LOGIC PRO TOP CONTROL BAR ==================== -->
+  <div class="top-control-bar">
+    <div class="top-left">
+      <div class="traffic-lights">
+        <span class="traffic-dot dot-red"></span>
+        <span class="traffic-dot dot-yellow"></span>
+        <span class="traffic-dot dot-green"></span>
+      </div>
+      <div class="btn-group">
+        <button class="logic-btn active-blue" id="btnToggleInspector" title="检视器 (I)">i</button>
+        <button class="logic-btn active-blue" id="btnToggleTracks" title="显示/折叠轨道区">☰</button>
+        <button class="logic-btn active-blue" id="btnToggleCC" title="MIDI 自动化 / 力度 (A)">∿</button>
+      </div>
+      <div class="btn-group" style="margin-left: 6px;">
+        <button class="logic-btn" id="btnRewind" title="回到开头 (Return)">|◀</button>
+        <button class="logic-btn" id="btnStop" title="停止">■</button>
+        <button class="logic-btn" id="btnPlay" title="播放 / 暂停 (Space)">▶</button>
+        <button class="logic-btn active-yellow" id="btnCycle" title="循环 (C)">⟳</button>
+      </div>
+    </div>
+
+    <div class="top-center">
+      <div class="lcd-display">
+        <div class="lcd-col" style="min-width: 78px;">
+          <span class="lcd-val" id="lcdPos">1  1  1  1</span>
+          <span class="lcd-label" data-i18n="lcdPos">小节 · 拍</span>
+        </div>
+        <div class="lcd-sep"></div>
+        <div class="lcd-col lcd-tempo" id="lcdTempoWrap" title="上下拖动调整速度">
+          <span class="lcd-val" id="lcdTempo">75.0000</span>
+          <span class="lcd-label" data-i18n="lcdTempo">保持速度</span>
+        </div>
+        <div class="lcd-sep"></div>
+        <div class="lcd-col">
+          <span class="lcd-val">4/4</span>
+          <span class="lcd-label">Dm</span>
+        </div>
+        <div class="lcd-sep"></div>
+        <div class="lcd-col" style="min-width: 96px;">
+          <span class="lcd-val" id="lcdActiveVoice" style="font-size: 11px; color: #7dc4ff;">Violin 01</span>
+          <span class="lcd-label" data-i18n="lcdActive">当前写入声部</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="top-right">
+      <button class="logic-btn" id="btnMetro" title="节拍器 (K)">▲</button>
+      <div class="vol-slider-wrap" title="主音量">
+        <span style="font-size: 11px;">🔊</span>
+        <input type="range" id="masterVol" class="logic-range blue-track" min="0" max="100" value="78" style="width: 58px; --pct: 78%;" />
+      </div>
+      <button class="logic-btn" id="btnWebMidi" title="连接 Web MIDI / macOS IAC Driver 输出到 Logic Pro">MIDI</button>
+      <button class="logic-btn" id="btnExportMidi" data-i18n="exportMidi">导出 .mid</button>
+      <button class="logic-btn" id="btnLang">EN</button>
+      <button class="logic-btn" id="btnSpec" data-i18n="proposalBtn">提案说明</button>
+    </div>
+  </div>
+
+  <!-- ==================== TRACKS AREA (SYNCED COMPACT VIEW) ==================== -->
+  <div class="tracks-section" id="tracksSection">
+    <div class="sub-toolbar">
+      <div class="sub-toolbar-left">
+        <span style="color: #8f8f99; font-weight: 500; margin-right: 4px;" data-i18n="tracksTitle">轨道区域 — 已选 4 个多声部片段</span>
+      </div>
+      <div class="sub-toolbar-right">
+        <button class="logic-btn" id="btnSelectAllTracks" style="height: 20px; font-size: 10px;" data-i18n="selectAllRegions">全部加入同屏</button>
+        <span style="color: #7c7c86; font-size: 10px;" data-i18n="tracksHint">点击轨道头也可切换当前激活声部</span>
+      </div>
+    </div>
+    <div class="tracks-body">
+      <div class="tracks-headers" id="tracksHeaders"></div>
+      <div class="tracks-canvas-wrap">
+        <canvas id="tracksCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LOGIC PRO PIANO ROLL EDITOR ==================== -->
+  <div class="editor-section">
+    <!-- Editor Mode Tabs -->
+    <div class="editor-tabs-bar">
+      <div style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); font-size: 10px;" id="focusStatusPill"></div>
+      <div class="editor-tabs-center" style="flex-shrink: 0;">
+        <button class="editor-tab active" data-i18n="tabPianoRoll">钢琴卷帘</button>
+        <button class="editor-tab" id="tabScore" data-i18n="tabScore">乐谱</button>
+        <button class="editor-tab" id="tabStep" data-i18n="tabStep">步进音序器</button>
+      </div>
+      <div style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; color: var(--text-muted); font-size: 10px;">
+        <span data-i18n="shortcutHint">快捷键: 1-4 切声部 · F 焦点锁定</span>
+      </div>
+    </div>
+
+    <!-- Piano Roll Main Toolbar (WITH NEW TOP-RIGHT MULTI-VOICE FOCUS CONTROL) -->
+    <div class="pr-toolbar">
+      <div class="sub-toolbar-left">
+        <div style="position: relative;">
+          <button class="menu-trigger" id="btnViewMenu"><span data-i18n="menuView">显示</span> ▾</button>
+          <div class="dropdown-menu" id="viewDropdown">
+            <div class="dropdown-item" data-action="color-velocity">
+              <span data-i18n="colorByVelocity">按力度设定音符颜色</span>
+              <span id="chkColorVel">✓</span>
+            </div>
+            <div class="dropdown-item" data-action="color-region">
+              <span data-i18n="colorByRegion">按片段颜色设定音符颜色</span>
+              <span id="chkColorReg"></span>
+            </div>
+            <div class="dropdown-sep"></div>
+            <div class="dropdown-item" data-action="toggle-labels">
+              <span data-i18n="showNoteLabels">显示音符音名标签</span>
+              <span id="chkNoteLabels">✓</span>
+            </div>
+            <div class="dropdown-item" data-action="toggle-ks">
+              <span data-i18n="showKeyswitchZone">高亮 Keyswitch 键位区 (C1)</span>
+              <span id="chkKsZone">✓</span>
+            </div>
+            <div class="dropdown-sep"></div>
+            <div class="dropdown-item" data-action="reset-demo">
+              <span data-i18n="resetDemo">重置四声部弦乐示例</span>
+              <span>↺</span>
+            </div>
+          </div>
+        </div>
+
+        <button class="logic-btn active-blue" id="btnToolAuto" title="MIDI 自动化 / 力度泳道 (A)">∿</button>
+        <button class="logic-btn active-green" id="btnMidiOut" title="MIDI 输出试听">♪</button>
+        <button class="logic-btn active-yellow" id="btnLink" title="链接多片段视图">⛓</button>
+
+        <div class="btn-group" style="margin-left: 6px;">
+          <button class="logic-btn active-blue" id="toolPointer" title="指针工具 (V) — ⌘+点击快速画音符">↖</button>
+          <button class="logic-btn" id="toolPencil" title="铅笔工具 (P) — 直接画音符">✎</button>
+          <button class="logic-btn" id="toolEraser" title="橡皮擦工具 (E) — 点击删除音符">⌫</button>
+        </div>
+
+        <button class="logic-btn" id="btnUndo" title="撤销 (⌘Z)">↶</button>
+        <button class="logic-btn" id="btnRedo" title="重做 (⌘⇧Z)">↷</button>
+      </div>
+
+      <!-- RIGHT CLUSTER: POSITION + NEW MULTI-VOICE FOCUS SELECTOR + SNAP + ZOOM -->
+      <div class="sub-toolbar-right">
+        <span class="pos-readout" id="hoverPosReadout">C4  1 1 1 1</span>
+
+        <!-- ★ PROPOSED LOGIC PRO NATIVE FEATURE: ACTIVE VOICE SELECTOR & FOCUS LOCK ★ -->
+        <div class="voice-focus-cluster focus-on" id="voiceFocusCluster">
+          <button class="voice-selector-btn" id="voiceSelectorBtn" title="选择当前要写作的声部 / 片段 (快捷键 1-4 或 [ / ])">
+            <span class="voice-btn-label">
+              <span class="voice-dot" id="activeVoiceDot" style="background: #e05d7b; color: #e05d7b;"></span>
+              <span id="activeVoiceName">Bohemian Violin 01</span>
+            </span>
+            <span style="opacity: 0.7; font-size: 10px;">▾</span>
+          </button>
+
+          <button class="focus-toggle-btn active" id="btnFocusMode" title="仅编辑当前声部：其他声部自动暗淡并防误触 (快捷键 F)">
+            <span style="font-size: 12px;">◈</span>
+            <span data-i18n="focusOnlyShort">仅编辑此声部</span>
+          </button>
+
+          <button class="color-mode-btn" id="btnQuickColor" title="切换音符着色方式：力度 / 片段颜色">
+            <span id="quickColorLabel" data-i18n="colorVelShort">力度</span>
+          </button>
+
+          <!-- Searchable Voice / Region Popover (Cubase power, Apple HIG polish) -->
+          <div class="voice-popover" id="voicePopover">
+            <div class="popover-search-wrap">
+              <span class="popover-search-icon">⌕</span>
+              <input type="text" class="popover-search" id="voiceSearchInput" placeholder="搜索声部 / 片段..." />
+            </div>
+
+            <div class="popover-header-row">
+              <span data-i18n="popHeaderLeft">点击切换写作声部 (同屏共 4 声部)</span>
+              <span data-i18n="popHeaderRight">可见 / 独奏</span>
+            </div>
+
+            <div class="popover-list" id="popoverVoiceList"></div>
+
+            <div class="popover-divider"></div>
+
+            <div class="popover-setting-row">
+              <span data-i18n="dimOpacityLabel">背景声部亮度</span>
+              <div style="display: flex; align-items: center; gap: 6px; width: 145px;">
+                <input type="range" id="dimOpacitySlider" class="logic-range blue-track" min="10" max="65" value="26" style="--pct: 29%;" />
+                <span id="dimOpacityVal" style="font-family: var(--font-mono); width: 28px; text-align: right;">26%</span>
+              </div>
+            </div>
+
+            <label class="popover-checkbox-row">
+              <input type="checkbox" id="chkDblClickSwitch" checked />
+              <span data-i18n="dblClickSwitch">双击暗淡音符时切换到该声部</span>
+            </label>
+
+            <label class="popover-checkbox-row">
+              <input type="checkbox" id="chkGhostCC" checked />
+              <span data-i18n="ghostCCOpt">底部泳道淡显其他声部参考曲线</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Snap & Zoom (Logic Native Style) -->
+        <button class="logic-btn active-blue" id="btnSnap" title="网格吸附 (G)" style="padding: 0 6px;">🧲 <span id="snapValText">1/16</span></button>
+        <div class="zoom-mini" title="水平缩放">
+          <input type="range" id="zoomXSlider" class="logic-range blue-track" min="40" max="220" value="72" style="--pct: 18%;" />
+        </div>
+        <div class="zoom-mini" title="垂直缩放">
+          <input type="range" id="zoomYSlider" class="logic-range blue-track" min="9" max="24" value="13" style="--pct: 27%;" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Piano Roll Main Body -->
+    <div class="pr-body">
+      <!-- Left Logic Piano Roll Inspector -->
+      <div class="pr-inspector" id="prInspector">
+        <div class="inspector-region-card">
+          <div class="inspector-region-badge" id="inspBadge" style="background: rgba(224,93,123,0.22); color: #e05d7b;">♪</div>
+          <div class="inspector-region-text">
+            <div class="inspector-region-title" id="inspRegionTitle">Bohemian Violin 01</div>
+            <div class="inspector-region-sub" id="inspRegionSub">正在编辑 · 其他 3 声部已淡化锁定</div>
+          </div>
+        </div>
+
+        <!-- Synced Visible Voices Section -->
+        <div class="inspector-section">
+          <div class="inspector-sec-title">
+            <span data-i18n="inspVoices">同屏声部 (Multi-Voice)</span>
+            <span style="font-weight: 400; color: var(--text-muted);" id="inspVoiceCount">4/4</span>
+          </div>
+          <div class="inspector-voice-list" id="inspVoiceList"></div>
+        </div>
+
+        <!-- Logic Time Quantize -->
+        <div class="inspector-section">
+          <div class="inspector-sec-title">
+            <span data-i18n="timeQuantize">时间量化 (片段)</span>
+            <button class="logic-btn" id="btnApplyQuantize" style="height: 18px; padding: 0 6px; font-size: 10px;">Q</button>
+          </div>
+          <select class="logic-select" id="quantizeSelect">
+            <option value="0.25" selected data-i18n="q16">1/16 音符</option>
+            <option value="0.5" data-i18n="q8">1/8 音符</option>
+            <option value="1" data-i18n="q4">1/4 音符</option>
+            <option value="0.125" data-i18n="q32">1/32 音符</option>
+          </select>
+          <div class="slider-row">
+            <div class="slider-label-row">
+              <span data-i18n="strength">强度</span>
+              <span id="qStrengthVal">100</span>
+            </div>
+            <input type="range" id="qStrength" class="logic-range blue-track" min="0" max="100" value="100" style="--pct: 100%;" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-label-row">
+              <span data-i18n="swing">摇摆</span>
+              <span id="qSwingVal">50</span>
+            </div>
+            <input type="range" id="qSwing" class="logic-range blue-track" min="0" max="100" value="50" style="--pct: 50%;" />
+          </div>
+        </div>
+
+        <!-- Logic Velocity Slider -->
+        <div class="inspector-section">
+          <div class="inspector-sec-title">
+            <span data-i18n="velocity">力度 (Velocity)</span>
+            <span id="inspVelVal" style="font-family: var(--font-mono); color: #7dc4ff;">92</span>
+          </div>
+          <input type="range" id="inspVelSlider" class="logic-range blue-track" min="1" max="127" value="92" style="--pct: 72%;" />
+          <div style="font-size: 10px; color: var(--text-muted);" data-i18n="velTip">选中当前声部音符后拖动可实时调整力度</div>
+        </div>
+      </div>
+
+      <!-- Right Canvas Workspace -->
+      <div class="pr-workspace">
+        <div class="pr-main-canvas-wrap" id="prCanvasWrap">
+          <canvas id="pianoRollCanvas"></canvas>
+        </div>
+
+        <!-- Bottom MIDI Draw / Automation Lane (Velocity / CC11 / CC1) -->
+        <div class="cc-section" id="ccSection">
+          <div class="cc-sidebar">
+            <button class="cc-lane-btn active" data-lane="velocity" data-i18n="laneVel">力度</button>
+            <button class="cc-lane-btn" data-lane="cc11">CC11</button>
+            <button class="cc-lane-btn" data-lane="cc1">CC1</button>
+          </div>
+          <div class="cc-canvas-wrap" id="ccCanvasWrap">
+            <canvas id="ccCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== BOTTOM STATUS BAR ==================== -->
+  <div class="status-bar">
+    <div class="status-pills" id="statusLeft">
+      <span><span class="kbd">1</span>–<span class="kbd">4</span> <span data-i18n="hintSwitch">切换当前写作声部</span></span>
+      <span><span class="kbd">F</span> <span data-i18n="hintFocus">开关「仅编辑当前声部」对比效果</span></span>
+      <span><span class="kbd">Space</span> <span data-i18n="hintPlay">播放/暂停</span></span>
+      <span><span class="kbd" data-i18n="kbdDblClick">双击空白</span> / <span class="kbd" data-i18n="kbdCmdClick">⌘+点击</span> <span data-i18n="hintDraw">画音符</span></span>
+      <span><span class="kbd">Delete</span> <span data-i18n="hintDel">删除选中</span></span>
+    </div>
+    <div id="statusRight" style="font-family: var(--font-mono); font-size: 10px; color: #8c8c96;">
+      Logic Pro Multi-Voice Focus Concept
+    </div>
+  </div>
+</div>
+
+<!-- Toast Notification -->
+<div class="toast" id="toast"></div>
+
+<!-- Proposal Spec Modal -->
+<div class="modal-backdrop" id="specModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span class="modal-title" data-i18n="specTitle">给 Apple Logic Pro 团队的功能提案说明（中 / EN）</span>
+      <button class="logic-btn" id="btnCloseSpec">✕</button>
+    </div>
+    <div class="modal-body" id="specContent">
+      <h3>Feature Request: Multi-Region Active Voice Focus &amp; Dimmed Ghost Notes in Piano Roll</h3>
+      <p><strong>Problem Statement (当前痛点):</strong><br/>
+      When selecting multiple MIDI regions across orchestral or polyphonic tracks in Logic Pro's Piano Roll, all regions remain equally bright and simultaneously editable. Composers must either risk accidentally dragging/deleting notes and CC automation from neighboring voices, or double-click into a single region — which immediately hides all other voices and removes harmonic/counterpoint visual context.</p>
+
+      <h3>Proposed Native Solution (建议的 Logic Pro 原生方案)</h3>
+      <ul>
+        <li><strong>Top-Right Active Region Selector (右上角当前声部选择器):</strong> A compact native popover in the Piano Roll toolbar displaying the currently active edit target (with color dot, search filter, and per-voice visibility eyes), allowing instant switching without leaving the Piano Roll or losing multi-region selection.</li>
+        <li><strong>"Edit Active Only" Focus Toggle (仅编辑当前声部锁定):</strong> When enabled, the active voice's notes stay bright, crisp, and top-layered while all other selected regions automatically dim into non-editable ghost notes — working seamlessly under <em>both</em> Velocity and Region color modes.</li>
+        <li><strong>Linked MIDI Draw / Automation (底部 CC/力度泳道联动):</strong> Velocity stems and CC11/CC1 curves follow the active voice while displaying faint ghost reference curves for the other voices.</li>
+        <li><strong>Safe Ergonomics (防误触交互):</strong> Single-clicking or marquee-selecting never touches dimmed voices; optional double-click on a dimmed note jumps directly to editing that voice.</li>
+      </ul>
+      <p style="color: #8e8e98;">Tip: Click <strong>EN</strong> in the top-right bar to switch the entire prototype into English before recording a demo video for Apple's Logic Pro Feedback team (<a href="https://www.apple.com/feedback/logic-pro/" target="_blank" style="color: #5ca8ff;">apple.com/feedback/logic-pro</a>).</p>
+    </div>
+    <div class="modal-footer">
+      <button class="logic-btn" id="btnCopySpec">复制英文提案文本</button>
+      <button class="logic-btn active-blue" id="btnCloseSpec2">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ============================================================================
+   * 1. INTERNATIONALIZATION (ZH / EN — Auto-detects browser locale & ?lang=)
+   * ============================================================================ */
+  const urlLang = new URLSearchParams(location.search).get('lang');
+  let lang = (urlLang === 'zh' || urlLang === 'en')
+    ? urlLang
+    : (/^zh/i.test(navigator.language || '') ? 'zh' : 'en');
+  const I18N = {
+    zh: {
+      lcdPos: '小节 · 拍',
+      lcdTempo: '保持速度',
+      lcdActive: '当前写入声部',
+      exportMidi: '导出 .mid',
+      proposalBtn: '提案说明',
+      tracksTitle: '轨道区域 — 多声部同屏已选片段',
+      selectAllRegions: '全部加入同屏',
+      tracksHint: '点击轨道头也可切换当前激活声部',
+      tabPianoRoll: '钢琴卷帘',
+      tabScore: '乐谱',
+      tabStep: '步进音序器',
+      shortcutHint: '快捷键: 1-4 切声部 · F 焦点锁定',
+      menuView: '显示',
+      colorByVelocity: '按力度设定音符颜色',
+      colorByRegion: '按片段颜色设定音符颜色',
+      showNoteLabels: '显示音符音名标签',
+      showKeyswitchZone: '高亮 Keyswitch 键位区 (C1)',
+      resetDemo: '重置四声部弦乐示例',
+      focusOnlyShort: '仅编辑此声部',
+      colorVelShort: '色·力度',
+      colorRegShort: '色·片段',
+      q16: '1/16 音符',
+      q8: '1/8 音符',
+      q4: '1/4 音符',
+      q32: '1/32 音符',
+      kbdDblClick: '双击空白',
+      kbdCmdClick: '⌘+点击',
+      popHeaderLeft: '点击切换写作声部',
+      popHeaderRight: '可见 / 独奏',
+      dimOpacityLabel: '背景声部亮度',
+      dblClickSwitch: '双击暗淡音符时切换到该声部',
+      ghostCCOpt: '底部泳道淡显其他声部参考曲线',
+      inspVoices: '同屏声部 (Multi-Voice)',
+      timeQuantize: '时间量化 (片段)',
+      strength: '强度',
+      swing: '摇摆',
+      velocity: '力度 (Velocity)',
+      velTip: '选中音符后拖动可实时调整力度',
+      laneVel: '力度',
+      hintSwitch: '切换当前写作声部',
+      hintFocus: '开关「仅编辑当前声部」对比',
+      hintPlay: '播放/暂停',
+      hintDraw: '画音符',
+      hintDel: '删除选中',
+      specTitle: '给 Apple Logic Pro 团队的功能提案说明（中 / EN）',
+      searchPlaceholder: '搜索声部 / 片段...',
+      focusOnBanner: '◈ 焦点锁定已开启 · 仅编辑激活声部',
+      focusOffBanner: '◇ Logic 原生多选模式 · 全部声部均可编辑',
+      subEditingLocked: (n) => `正在编辑 · 其他 ${n} 声部已淡化锁定`,
+      subEditingAll: (n) => `多选全编辑 · 共 ${n} 个声部同时可改`,
+      toastSwitched: (name) => `已切换写作声部：${name}（其余声部已暗淡锁定）`,
+      toastSwitchedAll: (name) => `当前目标声部：${name}（当前为全编辑模式）`,
+      toastFocusOn: '已开启「仅编辑当前声部」— 其他声部暗淡防误触',
+      toastFocusOff: '已关闭焦点锁定 — 还原 Logic 原生多选同时编辑（方便对比）',
+      toastGhostGuard: (name) => `已防误触锁定（${name}）— 双击该音符可切换过去`,
+      toastQuantized: (n) => `已量化当前声部 ${n} 个音符`,
+      toastExported: '已导出 4 轨标准 MIDI 文件 (.mid)，可直接拖入 Logic Pro',
+      toastMidiNotSupported: '当前浏览器不支持 Web MIDI（请用 Chrome 打开以连接 macOS IAC Driver）',
+      toastMidiConnected: (name) => `已连接 Web MIDI 输出：${name}（Ch 1–4 对应 4 个声部）`,
+      toastMidiNoDevice: '未检测到 MIDI 输出端口（可在 macOS「音频 MIDI 设置」启用 IAC 驱动程序）',
+      toastCopied: '已复制英文提案文本到剪贴板',
+      toastTabNote: '此原型专注演示钢琴卷帘窗多声部写作交互'
+    },
+    en: {
+      lcdPos: 'BAR · BEAT',
+      lcdTempo: 'KEEP TEMPO',
+      lcdActive: 'ACTIVE VOICE',
+      exportMidi: 'Export .mid',
+      proposalBtn: 'Spec',
+      tracksTitle: 'Tracks Area — Multi-Region Selection',
+      selectAllRegions: 'Show All',
+      tracksHint: 'Click a track header or top-right selector to switch voice',
+      tabPianoRoll: 'Piano Roll',
+      tabScore: 'Score',
+      tabStep: 'Step Sequencer',
+      shortcutHint: 'Keys: 1-4 Switch Voice · F Focus Lock',
+      menuView: 'View',
+      colorByVelocity: 'Set Note Color by Velocity',
+      colorByRegion: 'Set Note Color by Region Color',
+      showNoteLabels: 'Show Note Pitch Labels',
+      showKeyswitchZone: 'Highlight Keyswitch Zone (C1)',
+      resetDemo: 'Reset String Quartet Demo',
+      focusOnlyShort: 'Edit Active Only',
+      colorVelShort: 'Color: Vel',
+      colorRegShort: 'Color: Reg',
+      q16: '1/16 Note',
+      q8: '1/8 Note',
+      q4: '1/4 Note',
+      q32: '1/32 Note',
+      kbdDblClick: 'Dbl-Click',
+      kbdCmdClick: '⌘+Click',
+      popHeaderLeft: 'Select active voice to edit',
+      popHeaderRight: 'Vis / Solo',
+      dimOpacityLabel: 'Inactive Brightness',
+      dblClickSwitch: 'Double-click dimmed note to switch voice',
+      ghostCCOpt: 'Show dimmed reference curves in MIDI Draw',
+      inspVoices: 'Visible Voices',
+      timeQuantize: 'Time Quantize (Region)',
+      strength: 'Strength',
+      swing: 'Swing',
+      velocity: 'Velocity',
+      velTip: 'Drag to adjust velocity of selected notes',
+      laneVel: 'Vel',
+      hintSwitch: 'Switch active voice',
+      hintFocus: 'Toggle Edit Active Only (A/B)',
+      hintPlay: 'Play / Stop',
+      hintDraw: 'Draw note',
+      hintDel: 'Delete',
+      specTitle: 'Feature Proposal for Apple Logic Pro Team',
+      searchPlaceholder: 'Filter voices / regions...',
+      focusOnBanner: '◈ Active Focus ON · Inactive voices dimmed & locked',
+      focusOffBanner: '◇ Standard Logic Mode · All selected regions editable',
+      subEditingLocked: (n) => `Editing · ${n} others dimmed`,
+      subEditingAll: (n) => `All-region · ${n} unlocked`,
+      toastSwitched: (name) => `Active voice: ${name} (others dimmed & locked)`,
+      toastSwitchedAll: (name) => `Target voice: ${name} (All-Region mode)`,
+      toastFocusOn: 'Edit Active Only ON — Inactive voices dimmed & protected',
+      toastFocusOff: 'Edit Active Only OFF — Standard Logic multi-region editing',
+      toastGhostGuard: (name) => `Protected (${name}) — Double-click note to switch voice`,
+      toastQuantized: (n) => `Quantized ${n} notes in active voice`,
+      toastExported: 'Exported 4-track Standard MIDI (.mid) — drag into Logic Pro!',
+      toastMidiNotSupported: 'Web MIDI not supported in this browser (use Chrome for IAC Driver)',
+      toastMidiConnected: (name) => `Web MIDI Connected: ${name} (Channels 1–4)`,
+      toastMidiNoDevice: 'No MIDI Output found (enable IAC Driver in macOS Audio MIDI Setup)',
+      toastCopied: 'Proposal text copied to clipboard',
+      toastTabNote: 'This prototype focuses on Multi-Voice Piano Roll editing'
+    }
+  };
+
+  function t(key, ...args) {
+    const val = I18N[lang][key];
+    return typeof val === 'function' ? val(...args) : (val || key);
+  }
+
+  /* ============================================================================
+   * 2. MUSICAL DATA MODEL (4-VOICE STRING QUARTET, 8 BARS, 4/4, 75 BPM, D MINOR)
+   * ============================================================================ */
+  const TOTAL_BARS = 8;
+  const BEATS_PER_BAR = 4;
+  const TOTAL_BEATS = TOTAL_BARS * BEATS_PER_BAR; // 32 beats
+  const MIN_PITCH = 24; // C1 (includes C1 keyswitch zone!)
+  const MAX_PITCH = 96; // C7
+  const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+  function pitchName(midi) {
+    const oct = Math.floor(midi / 12) - 1;
+    return NOTE_NAMES[midi % 12] + oct;
+  }
+
+  function isBlackKey(midi) {
+    return [1, 3, 6, 8, 10].includes(midi % 12);
+  }
+
+  let nextNoteId = 1;
+
+  function createInitialState() {
+    nextNoteId = 1;
+    const mkNotes = (trackId, arr) => arr.map(([pitch, start, dur, vel]) => ({
+      id: nextNoteId++,
+      trackId,
+      pitch,
+      start,
+      dur,
+      vel: vel ?? 88
+    }));
+
+    const tracks = [
+      {
+        id: 'vln1',
+        name: 'Bohemian Violin 01',
+        shortName: 'Violin 01',
+        channel: 1,
+        color: '#e0587c', // Logic Rose/Magenta
+        pan: -0.45,
+        visible: true,
+        muted: false,
+        soloed: false,
+        notes: mkNotes('vln1', [
+          // Keyswitches at C1 (24) & D1 (26) — just like user's Cubase screenshot!
+          [24, 0, 15.8, 65],   // KS: Legato Expressive (bars 1-4)
+          [26, 16, 15.8, 65],  // KS: Intense Vibrato (bars 5-8)
+          // Lyrical soaring Violin 1 melody (D minor, 8 bars)
+          [69, 0, 3.0, 96],    // A4
+          [70, 3.0, 1.0, 88],  // Bb4
+          [72, 4.0, 2.0, 102], // C5
+          [69, 6.0, 1.0, 86],  // A4
+          [67, 7.0, 1.0, 82],  // G4
+          [65, 8.0, 3.0, 94],  // F4
+          [67, 11.0, 1.0, 85], // G4
+          [69, 12.0, 2.5, 98], // A4
+          [64, 14.5, 1.5, 78], // E4
+          // Second phrase (bars 5-8, rising climax)
+          [74, 16.0, 2.5, 112],// D5
+          [72, 18.5, 1.5, 104],// C5
+          [70, 20.0, 2.0, 108],// Bb4
+          [69, 22.0, 1.0, 96], // A4
+          [67, 23.0, 1.0, 92], // G4
+          [69, 24.0, 2.0, 106],// A4
+          [70, 26.0, 1.0, 100],// Bb4
+          [67, 27.0, 1.0, 94], // G4
+          [69, 28.0, 1.5, 98], // A4
+          [64, 29.5, 0.5, 86], // E4
+          [62, 30.0, 2.0, 92], // D4
+        ]),
+        cc11: [
+          { beat: 0, val: 62 }, { beat: 2.5, val: 96 }, { beat: 5, val: 108 },
+          { beat: 8, val: 78 }, { beat: 12.5, val: 104 }, { beat: 15.5, val: 68 },
+          { beat: 17, val: 118 }, { beat: 21, val: 110 }, { beat: 25, val: 114 },
+          { beat: 29.5, val: 84 }, { beat: 32, val: 58 }
+        ],
+        cc1: [
+          { beat: 0, val: 54 }, { beat: 6, val: 84 }, { beat: 16, val: 104 },
+          { beat: 24, val: 96 }, { beat: 32, val: 52 }
+        ]
+      },
+      {
+        id: 'vln2',
+        name: 'Bohemian Violin 02',
+        shortName: 'Violin 02',
+        channel: 2,
+        color: '#34b8b8', // Logic Teal/Cyan
+        pan: -0.18,
+        visible: true,
+        muted: false,
+        soloed: false,
+        notes: mkNotes('vln2', [
+          // Harmonizing inner voice (thirds/sixths below Violin 1)
+          [65, 0, 4.0, 74],    // F4
+          [64, 4.0, 2.0, 78],  // E4
+          [62, 6.0, 2.0, 72],  // D4
+          [62, 8.0, 4.0, 76],  // D4
+          [61, 12.0, 4.0, 80], // C#4 (A7 leading tone)
+          // Bars 5-8
+          [65, 16.0, 2.0, 86], // F4
+          [69, 18.0, 2.0, 90], // A4
+          [67, 20.0, 2.0, 88], // G4
+          [65, 22.0, 2.0, 82], // F4
+          [65, 24.0, 2.0, 86], // F4
+          [64, 26.0, 2.0, 84], // E4
+          [61, 28.0, 2.0, 88], // C#4
+          [57, 30.0, 2.0, 76], // A3
+        ]),
+        cc11: [
+          { beat: 0, val: 56 }, { beat: 4, val: 78 }, { beat: 12, val: 88 },
+          { beat: 18, val: 98 }, { beat: 26, val: 90 }, { beat: 32, val: 54 }
+        ],
+        cc1: [
+          { beat: 0, val: 48 }, { beat: 16, val: 76 }, { beat: 32, val: 48 }
+        ]
+      },
+      {
+        id: 'vla',
+        name: 'Bohemian Viola',
+        shortName: 'Viola',
+        channel: 3,
+        color: '#d99a26', // Logic Warm Amber
+        pan: 0.22,
+        visible: true,
+        muted: false,
+        soloed: false,
+        notes: mkNotes('vla', [
+          // Gentle flowing eighth-note / quarter-note orchestral pulse (like Cubase screenshot's middle arpeggio!)
+          [57, 0.0, 1.0, 66], [62, 1.0, 1.0, 72], [60, 2.0, 1.0, 68], [57, 3.0, 1.0, 64],
+          [55, 4.0, 1.0, 70], [60, 5.0, 1.0, 74], [58, 6.0, 1.0, 70], [55, 7.0, 1.0, 66],
+          [58, 8.0, 1.0, 72], [62, 9.0, 1.0, 76], [60, 10.0, 1.0, 70], [58, 11.0, 1.0, 66],
+          [57, 12.0, 1.0, 74], [61, 13.0, 1.0, 78], [57, 14.0, 1.0, 72], [55, 15.0, 1.0, 68],
+          // Bars 5-8 richer rhythmic motion
+          [57, 16.0, 0.5, 78], [62, 16.5, 0.5, 74], [65, 17.0, 1.0, 82], [62, 18.0, 1.0, 78], [57, 19.0, 1.0, 74],
+          [58, 20.0, 0.5, 80], [62, 20.5, 0.5, 76], [65, 21.0, 1.0, 84], [62, 22.0, 1.0, 78], [58, 23.0, 1.0, 74],
+          [57, 24.0, 1.0, 82], [60, 25.0, 1.0, 80], [58, 26.0, 1.0, 78], [55, 27.0, 1.0, 74],
+          [57, 28.0, 2.0, 80], [53, 30.0, 2.0, 72]
+        ]),
+        cc11: [
+          { beat: 0, val: 64 }, { beat: 8, val: 76 }, { beat: 16, val: 92 },
+          { beat: 24, val: 86 }, { beat: 32, val: 58 }
+        ],
+        cc1: [
+          { beat: 0, val: 52 }, { beat: 16, val: 80 }, { beat: 32, val: 50 }
+        ]
+      },
+      {
+        id: 'vlc',
+        name: 'Bohemian Cello',
+        shortName: 'Cello',
+        channel: 4,
+        color: '#49b86b', // Logic Emerald Green
+        pan: 0.48,
+        visible: true,
+        muted: false,
+        soloed: false,
+        notes: mkNotes('vlc', [
+          // Deep resonant bass foundation
+          [38, 0.0, 4.0, 92],  // D2
+          [48, 4.0, 4.0, 88],  // C3 (passing)
+          [46, 8.0, 4.0, 90],  // Bb2
+          [45, 12.0, 4.0, 94], // A2
+          // Bars 5-8
+          [50, 16.0, 2.0, 98], // D3
+          [48, 18.0, 2.0, 92], // C3
+          [46, 20.0, 2.0, 96], // Bb2
+          [43, 22.0, 2.0, 90], // G2
+          [45, 24.0, 2.0, 94], // A2
+          [43, 26.0, 2.0, 90], // G2
+          [45, 28.0, 2.0, 96], // A2
+          [38, 30.0, 2.0, 98], // D2
+        ]),
+        cc11: [
+          { beat: 0, val: 78 }, { beat: 6, val: 88 }, { beat: 12, val: 96 },
+          { beat: 18, val: 106 }, { beat: 28, val: 98 }, { beat: 32, val: 72 }
+        ],
+        cc1: [
+          { beat: 0, val: 60 }, { beat: 16, val: 86 }, { beat: 32, val: 60 }
+        ]
+      }
+    ];
+
+    return {
+      tracks,
+      activeTrackId: 'vln1',
+      focusMode: true,          // ★ THE HERO FEATURE (Edit Active Only)
+      colorMode: 'velocity',    // 'velocity' | 'region'
+      dimOpacity: 0.26,         // 0.10 .. 0.65
+      dblClickSwitch: true,
+      ghostCC: true,
+      showNoteLabels: true,
+      showKeyswitchZone: true,
+      tool: 'pointer',          // 'pointer' | 'pencil' | 'eraser'
+      snap: 0.25,               // beats (0.25 = 1/16)
+      snapEnabled: true,
+      ccLane: 'velocity',       // 'velocity' | 'cc11' | 'cc1'
+      tempo: 75,
+      cycleEnabled: true,
+      cycleStart: 0,
+      cycleEnd: 32,
+      playhead: 0,
+      isPlaying: false,
+      metronome: false,
+      midiOutSound: true,
+      masterVol: 0.78,
+      // Viewport
+      pxPerBeat: 72,
+      rowHeight: 13,
+      scrollX: 0,
+      scrollY: 0,
+      selectedNoteIds: new Set()
+    };
+  }
+
+  let state = createInitialState();
+
+  // Undo / Redo history
+  const undoStack = [];
+  const redoStack = [];
+
+  function pushUndo() {
+    const snap = JSON.stringify({
+      tracks: state.tracks.map(tr => ({
+        id: tr.id,
+        notes: tr.notes.map(n => ({ ...n })),
+        cc11: tr.cc11.map(p => ({ ...p })),
+        cc1: tr.cc1.map(p => ({ ...p }))
+      }))
+    });
+    undoStack.push(snap);
+    if (undoStack.length > 60) undoStack.shift();
+    redoStack.length = 0;
+  }
+
+  function restoreSnapshot(snapStr) {
+    const data = JSON.parse(snapStr);
+    data.tracks.forEach(st => {
+      const tr = state.tracks.find(x => x.id === st.id);
+      if (tr) {
+        tr.notes = st.notes;
+        tr.cc11 = st.cc11;
+        tr.cc1 = st.cc1;
+      }
+    });
+    state.selectedNoteIds.clear();
+    renderAll();
+  }
+
+  function undo() {
+    if (!undoStack.length) return;
+    const cur = JSON.stringify({
+      tracks: state.tracks.map(tr => ({
+        id: tr.id, notes: tr.notes, cc11: tr.cc11, cc1: tr.cc1
+      }))
+    });
+    redoStack.push(cur);
+    restoreSnapshot(undoStack.pop());
+  }
+
+  function redo() {
+    if (!redoStack.length) return;
+    const cur = JSON.stringify({
+      tracks: state.tracks.map(tr => ({
+        id: tr.id, notes: tr.notes, cc11: tr.cc11, cc1: tr.cc1
+      }))
+    });
+    undoStack.push(cur);
+    restoreSnapshot(redoStack.pop());
+  }
+
+  /* ============================================================================
+   * 3. HELPERS & COLOR ENGINE (AUTHENTIC LOGIC PRO VELOCITY SPECTRUM)
+   * ============================================================================ */
+  function getActiveTrack() {
+    return state.tracks.find(tr => tr.id === state.activeTrackId) || state.tracks[0];
+  }
+
+  function getTrackById(id) {
+    return state.tracks.find(tr => tr.id === id);
+  }
+
+  function getAllVisibleNotes() {
+    const out = [];
+    for (const tr of state.tracks) {
+      if (!tr.visible) continue;
+      for (const n of tr.notes) out.push({ note: n, track: tr });
+    }
+    return out;
+  }
+
+  // Authentic Logic Pro Velocity Color Gradient (Purple/Blue -> Teal -> Green -> Yellow -> Orange -> Red/Magenta)
+  function velocityToHex(vel) {
+    const v = Math.max(1, Math.min(127, vel)) / 127;
+    const stops = [
+      [0.00, [110, 82, 224]],  // soft purple-blue
+      [0.25, [52, 152, 219]],  // sky blue
+      [0.48, [46, 198, 122]],  // vibrant logic green
+      [0.68, [168, 212, 46]],  // yellow-green
+      [0.82, [235, 168, 38]],  // warm orange
+      [1.00, [232, 68, 92]]    // intense crimson/rose
+    ];
+    for (let i = 0; i < stops.length - 1; i++) {
+      const [t0, c0] = stops[i];
+      const [t1, c1] = stops[i + 1];
+      if (v >= t0 && v <= t1) {
+        const f = (v - t0) / (t1 - t0);
+        const r = Math.round(c0[0] + (c1[0] - c0[0]) * f);
+        const g = Math.round(c0[1] + (c1[1] - c0[1]) * f);
+        const b = Math.round(c0[2] + (c1[2] - c0[2]) * f);
+        return `rgb(${r},${g},${b})`;
+      }
+    }
+    return 'rgb(232,68,92)';
+  }
+
+  function hexToRgb(hex) {
+    if (hex.startsWith('rgb')) {
+      const m = hex.match(/\d+/g);
+      return m ? m.map(Number) : [180, 180, 180];
+    }
+    const clean = hex.replace('#', '');
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16)
+    ];
+  }
+
+  // Desaturate and blend color toward dark canvas for inactive ghost notes
+  function dimColor(colorStr, opacity) {
+    const [r, g, b] = hexToRgb(colorStr);
+    const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+    // Desaturate 45% so active notes pop dramatically against background voices
+    const dr = Math.round(r * 0.55 + luma * 0.45);
+    const dg = Math.round(g * 0.55 + luma * 0.45);
+    const db = Math.round(b * 0.55 + luma * 0.45);
+    return `rgba(${dr}, ${dg}, ${db}, ${opacity.toFixed(3)})`;
+  }
+
+  function getNoteColor(note, track) {
+    if (state.colorMode === 'region') return track.color;
+    return velocityToHex(note.vel);
+  }
+
+  function interpolateCC(points, beat) {
+    if (!points || !points.length) return 90;
+    if (beat <= points[0].beat) return points[0].val;
+    if (beat >= points[points.length - 1].beat) return points[points.length - 1].val;
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i], b = points[i + 1];
+      if (beat >= a.beat && beat <= b.beat) {
+        const f = (beat - a.beat) / Math.max(0.0001, b.beat - a.beat);
+        return a.val + (b.val - a.val) * f;
+      }
+    }
+    return 90;
+  }
+
+  function formatBarsBeats(beatFloat) {
+    const b = Math.max(0, beatFloat);
+    const bar = Math.floor(b / 4) + 1;
+    const beatInBar = Math.floor(b % 4) + 1;
+    const frac = b - Math.floor(b);
+    const div = Math.floor(frac * 4) + 1;
+    const tick = Math.floor((frac * 4 - Math.floor(frac * 4)) * 240) + 1;
+    return `${bar} ${beatInBar} ${div} ${String(tick).padStart(2, ' ')}`;
+  }
+
+  function snapBeat(beat) {
+    if (!state.snapEnabled) return Math.max(0, Math.min(TOTAL_BEATS, beat));
+    return Math.max(0, Math.min(TOTAL_BEATS, Math.round(beat / state.snap) * state.snap));
+  }
+
+  /* ============================================================================
+   * 4. WEB AUDIO STRING SYNTHESIZER + OPTIONAL WEB MIDI OUTPUT
+   * ============================================================================ */
+  let audioCtx = null;
+  let masterGain = null;
+  let activeAudioVoices = [];
+  let midiOutput = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = state.masterVol * 0.45;
+      masterGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function midiToFreq(m) {
+    return 440 * Math.pow(2, (m - 69) / 12);
+  }
+
+  function isTrackAudible(track) {
+    if (track.muted) return false;
+    const anySolo = state.tracks.some(tr => tr.soloed);
+    if (anySolo && !track.soloed) return false;
+    return true;
+  }
+
+  function triggerStringNote(track, midi, durSec, vel, startTimeOffset = 0) {
+    // Ignore Keyswitch zone notes (below C2 = 36) in built-in synth (still send to Web MIDI!)
+    if (midiOutput) {
+      const ch = (track.channel - 1) & 0x0f;
+      const nowMs = performance.now() + startTimeOffset * 1000;
+      midiOutput.send([0x90 | ch, midi & 0x7f, Math.max(1, Math.min(127, Math.round(vel)))], nowMs);
+      midiOutput.send([0x80 | ch, midi & 0x7f, 0], nowMs + Math.max(40, durSec * 1000));
+    }
+    if (midi < 36) return; // Keyswitches don't sound in internal synth
+    if (!state.midiOutSound) return;
+
+    ensureAudio();
+    const now = audioCtx.currentTime + startTimeOffset;
+    const freq = midiToFreq(midi);
+
+    // Warm bowed string timbre: two slightly detuned sawtooth oscillators + lowpass + panner
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    osc1.type = 'sawtooth';
+    osc2.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(freq, now);
+    osc2.frequency.setValueAtTime(freq * 1.0038, now);
+
+    // Subtle vibrato on sustained notes
+    const lfo = audioCtx.createOscillator();
+    const lfoGain = audioCtx.createGain();
+    lfo.frequency.value = 5.2;
+    lfoGain.gain.value = freq * 0.0045;
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc1.frequency);
+    lfoGain.connect(osc2.frequency);
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    const cc11Factor = interpolateCC(track.cc11, state.playhead) / 127;
+    const cutoff = 520 + (vel / 127) * 1850 * (0.55 + 0.55 * cc11Factor);
+    filter.frequency.setValueAtTime(cutoff, now);
+    filter.Q.value = 1.1;
+
+    const env = audioCtx.createGain();
+    const peakGain = (vel / 127) * 0.16 * (0.45 + 0.65 * cc11Factor);
+    const attack = Math.min(0.11, durSec * 0.25);
+    const release = Math.min(0.24, Math.max(0.08, durSec * 0.25));
+
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(peakGain, now + attack);
+    env.gain.setValueAtTime(peakGain * 0.88, now + Math.max(attack + 0.01, durSec - 0.04));
+    env.gain.exponentialRampToValueAtTime(0.0001, now + durSec + release);
+
+    const panner = audioCtx.createStereoPanner();
+    panner.pan.value = track.pan || 0;
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(env);
+    env.connect(panner);
+    panner.connect(masterGain);
+
+    osc1.start(now);
+    osc2.start(now);
+    lfo.start(now);
+    const stopAt = now + durSec + release + 0.03;
+    osc1.stop(stopAt);
+    osc2.stop(stopAt);
+    lfo.stop(stopAt);
+
+    const voiceObj = { osc1, osc2, lfo, env, stopAt };
+    activeAudioVoices.push(voiceObj);
+    osc1.onended = () => {
+      const idx = activeAudioVoices.indexOf(voiceObj);
+      if (idx >= 0) activeAudioVoices.splice(idx, 1);
+    };
+  }
+
+  function triggerMetronomeClick(accent) {
+    ensureAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const env = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = accent ? 1480 : 980;
+    env.gain.setValueAtTime(0.14, now);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+    osc.connect(env);
+    env.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.05);
+  }
+
+  function stopAllAudio() {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    for (const v of activeAudioVoices) {
+      try {
+        v.env.gain.cancelScheduledValues(now);
+        v.env.gain.setTargetAtTime(0.0001, now, 0.02);
+        v.osc1.stop(now + 0.06);
+        v.osc2.stop(now + 0.06);
+        v.lfo.stop(now + 0.06);
+      } catch (_) {}
+    }
+    activeAudioVoices = [];
+  }
+
+  /* ============================================================================
+   * 5. PLAYBACK ENGINE
+   * ============================================================================ */
+  let rafId = null;
+  let lastFrameTime = 0;
+  let lastMetroBeat = -1;
+
+  function startPlayback() {
+    ensureAudio();
+    state.isPlaying = true;
+    lastFrameTime = performance.now();
+    lastMetroBeat = Math.floor(state.playhead) - 1;
+    updateTransportUI();
+
+    // Trigger notes starting right at playhead
+    scheduleWindow(state.playhead - 0.001, state.playhead + 0.02);
+
+    const tick = (now) => {
+      if (!state.isPlaying) return;
+      const dtSec = Math.min(0.1, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+      const prevBeat = state.playhead;
+      const beatsPerSec = state.tempo / 60;
+      let nextBeat = prevBeat + dtSec * beatsPerSec;
+
+      if (state.cycleEnabled && nextBeat >= state.cycleEnd) {
+        scheduleWindow(prevBeat, state.cycleEnd);
+        nextBeat = state.cycleStart + (nextBeat - state.cycleEnd);
+        lastMetroBeat = Math.floor(nextBeat) - 1;
+        scheduleWindow(state.cycleStart - 0.001, nextBeat);
+      } else if (nextBeat >= TOTAL_BEATS) {
+        stopPlayback();
+        state.playhead = 0;
+        renderAll();
+        return;
+      } else {
+        scheduleWindow(prevBeat, nextBeat);
+      }
+
+      if (state.metronome) {
+        const curWholeBeat = Math.floor(nextBeat);
+        if (curWholeBeat !== lastMetroBeat) {
+          lastMetroBeat = curWholeBeat;
+          triggerMetronomeClick(curWholeBeat % 4 === 0);
+        }
+      }
+
+      state.playhead = nextBeat;
+      document.getElementById('lcdPos').textContent = formatBarsBeats(state.playhead);
+      renderPianoRoll();
+      renderTracksCanvas();
+      renderCCCanvas();
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function scheduleWindow(fromBeat, toBeat) {
+    const secPerBeat = 60 / state.tempo;
+    for (const tr of state.tracks) {
+      if (!isTrackAudible(tr)) continue;
+      for (const n of tr.notes) {
+        if (n.start > fromBeat && n.start <= toBeat) {
+          triggerStringNote(tr, n.pitch, n.dur * secPerBeat, n.vel, 0);
+        }
+      }
+    }
+  }
+
+  function stopPlayback() {
+    state.isPlaying = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    stopAllAudio();
+    updateTransportUI();
+  }
+
+  /* ============================================================================
+   * 6. STANDARD MIDI FILE (.MID) EXPORTER (TYPE 1, 4 TRACKS)
+   * ============================================================================ */
+  function exportStandardMidi() {
+    const ppq = 480;
+    const writeVarLen = (val) => {
+      let buf = [val & 0x7f];
+      while ((val >>= 7) > 0) buf.unshift((val & 0x7f) | 0x80);
+      return buf;
+    };
+    const strBytes = (s) => Array.from(s).map(c => c.charCodeAt(0) & 0x7f);
+    const u32 = (v) => [(v >> 24) & 255, (v >> 16) & 255, (v >> 8) & 255, v & 255];
+    const u16 = (v) => [(v >> 8) & 255, v & 255];
+
+    const makeTrackChunk = (events) => {
+      events.sort((a, b) => a.tick - b.tick || a.order - b.order);
+      let lastTick = 0;
+      const body = [];
+      for (const ev of events) {
+        const delta = Math.max(0, Math.round(ev.tick - lastTick));
+        lastTick = Math.round(ev.tick);
+        body.push(...writeVarLen(delta), ...ev.bytes);
+      }
+      body.push(0x00, 0xff, 0x2f, 0x00); // End of track
+      return [0x4d, 0x54, 0x72, 0x6b, ...u32(body.length), ...body];
+    };
+
+    const chunks = [];
+    // Tempo track
+    const mpqn = Math.round(60000000 / state.tempo);
+    chunks.push(makeTrackChunk([
+      { tick: 0, order: 0, bytes: [0xff, 0x51, 0x03, (mpqn >> 16) & 255, (mpqn >> 8) & 255, mpqn & 255] },
+      { tick: 0, order: 1, bytes: [0xff, 0x58, 0x04, 4, 2, 24, 8] }
+    ]));
+
+    // 4 Instrument tracks
+    for (const tr of state.tracks) {
+      const ch = (tr.channel - 1) & 0x0f;
+      const evs = [
+        { tick: 0, order: 0, bytes: [0xff, 0x03, tr.name.length, ...strBytes(tr.name)] }
+      ];
+      for (const p of tr.cc11) {
+        evs.push({ tick: p.beat * ppq, order: 1, bytes: [0xb0 | ch, 11, Math.round(p.val) & 0x7f] });
+      }
+      for (const n of tr.notes) {
+        evs.push({ tick: n.start * ppq, order: 2, bytes: [0x90 | ch, n.pitch & 0x7f, Math.round(n.vel) & 0x7f] });
+        evs.push({ tick: (n.start + n.dur) * ppq, order: 1, bytes: [0x80 | ch, n.pitch & 0x7f, 0] });
+      }
+      chunks.push(makeTrackChunk(evs));
+    }
+
+    const header = [
+      0x4d, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06,
+      ...u16(1), ...u16(chunks.length), ...u16(ppq)
+    ];
+    const bytes = new Uint8Array([...header, ...chunks.flat()]);
+    const blob = new Blob([bytes], { type: 'audio/midi' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'LogicPro_MultiVoice_StringQuartet.mid';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    showToast(t('toastExported'));
+  }
+
+  /* ============================================================================
+   * 7. CANVAS GEOMETRY & RENDERERS
+   * ============================================================================ */
+  const prCanvas = document.getElementById('pianoRollCanvas');
+  const prCtx = prCanvas.getContext('2d');
+  const tracksCanvas = document.getElementById('tracksCanvas');
+  const tracksCtx = tracksCanvas.getContext('2d');
+  const ccCanvas = document.getElementById('ccCanvas');
+  const ccCtx = ccCanvas.getContext('2d');
+
+  const KEY_W = 58;
+  const RULER_H = 42; // 18px cycle/ruler + 12px beat ticks + 12px region strip
+
+  function setupHiDPI(canvas) {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(1, Math.floor(rect.width));
+    const h = Math.max(1, Math.floor(rect.height));
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w, h, ctx };
+  }
+
+  function beatToX(beat) {
+    return KEY_W + beat * state.pxPerBeat - state.scrollX;
+  }
+  function xToBeat(x) {
+    return (x - KEY_W + state.scrollX) / state.pxPerBeat;
+  }
+  function pitchToY(pitch) {
+    return RULER_H + (MAX_PITCH - pitch) * state.rowHeight - state.scrollY;
+  }
+  function yToPitch(y) {
+    return Math.floor(MAX_PITCH - (y - RULER_H + state.scrollY) / state.rowHeight);
+  }
+
+  function clampScroll() {
+    const rect = prCanvas.parentElement.getBoundingClientRect();
+    const totalW = TOTAL_BEATS * state.pxPerBeat + 120;
+    const totalH = (MAX_PITCH - MIN_PITCH + 1) * state.rowHeight;
+    const maxScrollX = Math.max(0, totalW - (rect.width - KEY_W));
+    const maxScrollY = Math.max(0, totalH - (rect.height - RULER_H));
+    state.scrollX = Math.max(0, Math.min(maxScrollX, state.scrollX));
+    state.scrollY = Math.max(0, Math.min(maxScrollY, state.scrollY));
+  }
+
+  // Interaction visual state
+  let marquee = null; // { x0, y0, x1, y1 }
+  let hoverInfo = null; // { note, track, isDimmed }
+
+  function renderPianoRoll() {
+    const { w, h, ctx } = setupHiDPI(prCanvas);
+    clampScroll();
+
+    // 1. Background Grid Area
+    ctx.fillStyle = '#1b1b1e';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(KEY_W, RULER_H, w - KEY_W, h - RULER_H);
+    ctx.clip();
+
+    // Pitch rows (authentic Logic Pro white/black key row shading)
+    for (let p = MIN_PITCH; p <= MAX_PITCH; p++) {
+      const y = pitchToY(p);
+      if (y + state.rowHeight < RULER_H || y > h) continue;
+      if (state.showKeyswitchZone && p >= 24 && p <= 35) {
+        ctx.fillStyle = isBlackKey(p) ? '#1a1820' : '#211e28';
+      } else {
+        ctx.fillStyle = isBlackKey(p) ? '#1a1a1d' : '#222226';
+      }
+      ctx.fillRect(KEY_W, y, w - KEY_W, state.rowHeight);
+
+      // Subtle row separator (stronger below C and F like Logic)
+      ctx.strokeStyle = (p % 12 === 0 || p % 12 === 5) ? '#2f2f35' : '#17171a';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(KEY_W, Math.floor(y + state.rowHeight) + 0.5);
+      ctx.lineTo(w, Math.floor(y + state.rowHeight) + 0.5);
+      ctx.stroke();
+    }
+
+    // Keyswitch zone watermark
+    if (state.showKeyswitchZone) {
+      const ksTop = pitchToY(35);
+      const ksBot = pitchToY(24) + state.rowHeight;
+      if (ksBot > RULER_H && ksTop < h) {
+        ctx.fillStyle = 'rgba(180, 110, 240, 0.05)';
+        ctx.fillRect(KEY_W, ksTop, w - KEY_W, ksBot - ksTop);
+        ctx.fillStyle = 'rgba(195, 145, 245, 0.35)';
+        ctx.font = '10px ' + getComputedStyle(document.body).fontFamily;
+        ctx.fillText('KEYSWITCH ZONE (C1–B1)', KEY_W + 10, ksTop + 13);
+      }
+    }
+
+    // Vertical grid lines (1/16, beat, bar)
+    const subStep = state.pxPerBeat >= 80 ? 0.25 : 0.5;
+    for (let b = 0; b <= TOTAL_BEATS; b += subStep) {
+      const x = Math.floor(beatToX(b)) + 0.5;
+      if (x < KEY_W || x > w) continue;
+      const isBar = Math.abs(b % 4) < 0.001;
+      const isBeat = Math.abs(b % 1) < 0.001;
+      ctx.strokeStyle = isBar ? '#3f3f47' : (isBeat ? '#2e2e34' : '#242429');
+      ctx.lineWidth = isBar ? 1.2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x, RULER_H);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+
+    // 2. DRAW NOTES — TWO PASSES (INACTIVE GHOST PASS FIRST, ACTIVE VOICE PASS ON TOP!)
+    const activeId = state.activeTrackId;
+
+    // Pass A: Inactive voices (dimmed & recessed when focusMode is ON)
+    for (const tr of state.tracks) {
+      if (!tr.visible || tr.id === activeId) continue;
+      drawTrackNotes(ctx, tr, false, w, h);
+    }
+
+    // Pass B: Active voice (bright, crisp border, floating cleanly on top!)
+    const activeTr = getActiveTrack();
+    if (activeTr && activeTr.visible) {
+      drawTrackNotes(ctx, activeTr, true, w, h);
+    }
+
+    // 3. Marquee Selection Box
+    if (marquee) {
+      const rx = Math.min(marquee.x0, marquee.x1);
+      const ry = Math.min(marquee.y0, marquee.y1);
+      const rw = Math.abs(marquee.x1 - marquee.x0);
+      const rh = Math.abs(marquee.y1 - marquee.y0);
+      ctx.fillStyle = 'rgba(30, 127, 245, 0.16)';
+      ctx.strokeStyle = 'rgba(85, 165, 255, 0.85)';
+      ctx.lineWidth = 1;
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeRect(rx + 0.5, ry + 0.5, rw, rh);
+    }
+
+    // 4. Playhead line in grid
+    const phX = Math.floor(beatToX(state.playhead)) + 0.5;
+    if (phX >= KEY_W && phX <= w) {
+      ctx.strokeStyle = '#e8e8ee';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(phX, RULER_H);
+      ctx.lineTo(phX, h);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    // 5. LEFT PIANO KEYBOARD (Authentic Logic Pro look)
+    renderPianoKeys(ctx, h);
+
+    // 6. TOP BAR RULER + YELLOW CYCLE BAR + ACTIVE REGION HEADER STRIP
+    renderPianoRollRuler(ctx, w);
+
+    // 7. Subtle hover badge when hovering a dimmed note in Focus Mode
+    if (hoverInfo && hoverInfo.isDimmed && state.focusMode) {
+      const tr = hoverInfo.track;
+      const n = hoverInfo.note;
+      const bx = Math.min(w - 220, Math.max(KEY_W + 8, beatToX(n.start) + 4));
+      const by = Math.max(RULER_H + 6, pitchToY(n.pitch) - 24);
+      const label = lang === 'zh'
+        ? `${tr.shortName} · ${pitchName(n.pitch)}（暗淡参考 · 双击切换）`
+        : `${tr.shortName} · ${pitchName(n.pitch)} (Dimmed · Dbl-click to edit)`;
+      ctx.font = '10.5px ' + getComputedStyle(document.body).fontFamily;
+      const tw = ctx.measureText(label).width + 16;
+      ctx.fillStyle = 'rgba(22, 22, 26, 0.92)';
+      ctx.strokeStyle = tr.color;
+      ctx.lineWidth = 1;
+      roundRect(ctx, bx, by, tw, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#dddde6';
+      ctx.fillText(label, bx + 8, by + 13.5);
+    }
+  }
+
+  function drawTrackNotes(ctx, track, isActive, canvasW, canvasH) {
+    const dimmed = state.focusMode && !isActive;
+    const rh = state.rowHeight;
+    const padY = rh >= 14 ? 1.5 : 1;
+    const noteH = Math.max(4, rh - padY * 2);
+
+    for (const n of track.notes) {
+      const x = beatToX(n.start);
+      const nw = Math.max(5, n.dur * state.pxPerBeat - 1);
+      const y = pitchToY(n.pitch) + padY;
+
+      if (x + nw < KEY_W || x > canvasW || y + noteH < RULER_H || y > canvasH) continue;
+
+      const baseColor = getNoteColor(n, track);
+      const isSelected = state.selectedNoteIds.has(n.id);
+
+      if (dimmed) {
+        // ★ DIMMED GHOST NOTE STYLE (Other voices recede cleanly into background!)
+        ctx.fillStyle = dimColor(baseColor, state.dimOpacity);
+        roundRect(ctx, x, y, nw, noteH, 2.5);
+        ctx.fill();
+
+        // Subtle muted outline so overlapping chords remain legible
+        ctx.strokeStyle = dimColor(baseColor, Math.min(0.55, state.dimOpacity + 0.16));
+        ctx.lineWidth = 0.8;
+        roundRect(ctx, x + 0.4, y + 0.4, nw - 0.8, noteH - 0.8, 2.5);
+        ctx.stroke();
+      } else {
+        // ★ ACTIVE VOICE NOTE STYLE (Vibrant Logic Pro glow + crisp border + inner velocity bar)
+        if (state.focusMode) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+          ctx.shadowBlur = 5;
+          ctx.shadowOffsetY = 1;
+          ctx.fillStyle = baseColor;
+          roundRect(ctx, x, y, nw, noteH, 3);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.fillStyle = baseColor;
+          roundRect(ctx, x, y, nw, noteH, 3);
+          ctx.fill();
+        }
+
+        // Logic Pro subtle top specular bevel
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        roundRect(ctx, x + 1, y + 0.5, Math.max(2, nw - 2), Math.max(2, noteH * 0.34), 2);
+        ctx.fill();
+
+        // Crisp border (bright white when selected, subtle bright rim when active in Focus Mode)
+        ctx.strokeStyle = isSelected
+          ? '#ffffff'
+          : (state.focusMode ? 'rgba(255, 255, 255, 0.62)' : 'rgba(15, 15, 18, 0.65)');
+        ctx.lineWidth = isSelected ? 1.8 : 1;
+        roundRect(ctx, x + 0.5, y + 0.5, nw - 1, noteH - 1, 3);
+        ctx.stroke();
+
+        // Iconic Logic Pro inner horizontal white velocity line!
+        if (nw > 14 && noteH >= 8) {
+          const velLineW = Math.max(3, (nw - 8) * (n.vel / 127));
+          ctx.fillStyle = isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.72)';
+          ctx.fillRect(x + 4, Math.floor(y + noteH * 0.52), velLineW, 1.5);
+        }
+
+        // Pitch label inside note (like Logic Pro when zoomed in)
+        if (state.showNoteLabels && nw > 30 && noteH >= 12) {
+          ctx.fillStyle = 'rgba(14, 14, 18, 0.85)';
+          ctx.font = '600 9.5px ' + getComputedStyle(document.body).fontFamily;
+          ctx.fillText(pitchName(n.pitch), x + 4, y + noteH - 2.5);
+        }
+      }
+    }
+  }
+
+  function renderPianoKeys(ctx, h) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, RULER_H, KEY_W, h - RULER_H);
+    ctx.clip();
+
+    ctx.fillStyle = '#dcdce2';
+    ctx.fillRect(0, RULER_H, KEY_W, h - RULER_H);
+
+    // Draw white keys background & borders
+    for (let p = MIN_PITCH; p <= MAX_PITCH; p++) {
+      const y = pitchToY(p);
+      if (y + state.rowHeight < RULER_H || y > h) continue;
+      if (!isBlackKey(p)) {
+        const grad = ctx.createLinearGradient(0, 0, KEY_W, 0);
+        grad.addColorStop(0, '#ededf2');
+        grad.addColorStop(1, '#d2d2d9');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, y, KEY_W, state.rowHeight);
+
+        ctx.strokeStyle = '#9a9aa4';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(0, Math.floor(y + state.rowHeight) + 0.5);
+        ctx.lineTo(KEY_W, Math.floor(y + state.rowHeight) + 0.5);
+        ctx.stroke();
+
+        // Octave label on C notes
+        if (p % 12 === 0) {
+          ctx.fillStyle = '#3a3a42';
+          ctx.font = '600 9.5px ' + getComputedStyle(document.body).fontFamily;
+          ctx.fillText(pitchName(p), KEY_W - 21, y + state.rowHeight - 3);
+        }
+      } else {
+        // Dark lane behind black key
+        ctx.fillStyle = '#cacad2';
+        ctx.fillRect(0, y, KEY_W, state.rowHeight);
+        // Protruding black key
+        const bw = KEY_W * 0.62;
+        const bgrad = ctx.createLinearGradient(0, 0, bw, 0);
+        bgrad.addColorStop(0, '#1e1e22');
+        bgrad.addColorStop(0.85, '#34343b');
+        bgrad.addColorStop(1, '#141417');
+        ctx.fillStyle = bgrad;
+        roundRect(ctx, 0, y + 0.5, bw, state.rowHeight - 1, 2);
+        ctx.fill();
+      }
+    }
+
+    // Right edge separator
+    ctx.strokeStyle = '#111114';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(KEY_W - 0.5, RULER_H);
+    ctx.lineTo(KEY_W - 0.5, h);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function renderPianoRollRuler(ctx, w) {
+    // Corner block above piano keys
+    ctx.fillStyle = '#252529';
+    ctx.fillRect(0, 0, KEY_W, RULER_H);
+    ctx.strokeStyle = '#121215';
+    ctx.strokeRect(0, 0, KEY_W, RULER_H);
+
+    // Ruler background
+    ctx.fillStyle = '#26262b';
+    ctx.fillRect(KEY_W, 0, w - KEY_W, RULER_H);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(KEY_W, 0, w - KEY_W, RULER_H);
+    ctx.clip();
+
+    // Yellow Cycle Strip (top 14px, authentic Logic Pro!)
+    if (state.cycleEnabled) {
+      const cx0 = beatToX(state.cycleStart);
+      const cx1 = beatToX(state.cycleEnd);
+      const grad = ctx.createLinearGradient(0, 0, 0, 14);
+      grad.addColorStop(0, '#ccb024');
+      grad.addColorStop(1, '#9c8312');
+      ctx.fillStyle = grad;
+      ctx.fillRect(cx0, 1, cx1 - cx0, 13);
+    }
+
+    // Bar & Beat ticks (14px..28px)
+    for (let b = 0; b <= TOTAL_BEATS; b++) {
+      const x = Math.floor(beatToX(b)) + 0.5;
+      if (x < KEY_W - 20 || x > w) continue;
+      const isBar = b % 4 === 0;
+      ctx.strokeStyle = isBar ? '#7c7c88' : '#4a4a54';
+      ctx.beginPath();
+      ctx.moveTo(x, isBar ? 14 : 21);
+      ctx.lineTo(x, 28);
+      ctx.stroke();
+
+      if (isBar) {
+        ctx.fillStyle = '#d4d4de';
+        ctx.font = '500 10px ' + getComputedStyle(document.body).fontFamily;
+        ctx.fillText(String(b / 4 + 1), x + 4, 24);
+      }
+    }
+
+    // Active Region Banner Strip (28px..42px — just like Logic's pale header strip right under ruler!)
+    const activeTr = getActiveTrack();
+    const rx0 = beatToX(0);
+    const rx1 = beatToX(TOTAL_BEATS);
+    const [r, g, b] = hexToRgb(activeTr.color);
+    ctx.fillStyle = `rgba(${Math.min(255, r + 65)}, ${Math.min(255, g + 65)}, ${Math.min(255, b + 65)}, 0.88)`;
+    ctx.fillRect(rx0, 29, rx1 - rx0, 12);
+    ctx.fillStyle = '#121216';
+    ctx.font = '600 9.5px ' + getComputedStyle(document.body).fontFamily;
+    const stripTitle = state.focusMode
+      ? `${activeTr.name}  (Active Focus)`
+      : `${activeTr.name} + ${state.tracks.filter(x => x.visible).length - 1} more`;
+    ctx.fillText(stripTitle, Math.max(KEY_W + 6, rx0 + 8), 38.5);
+
+    // Playhead cap
+    const phX = beatToX(state.playhead);
+    ctx.fillStyle = '#e8e8f0';
+    ctx.beginPath();
+    ctx.moveTo(phX - 5, 14);
+    ctx.lineTo(phX + 5, 14);
+    ctx.lineTo(phX, 24);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+
+    ctx.strokeStyle = '#111114';
+    ctx.beginPath();
+    ctx.moveTo(0, RULER_H - 0.5);
+    ctx.lineTo(w, RULER_H - 0.5);
+    ctx.stroke();
+  }
+
+  /* ==================== COMPACT TRACKS AREA CANVAS ==================== */
+  function renderTracksCanvas() {
+    if (document.getElementById('tracksSection').classList.contains('collapsed')) return;
+    const { w, h, ctx } = setupHiDPI(tracksCanvas);
+    ctx.fillStyle = '#1b1b1e';
+    ctx.fillRect(0, 0, w, h);
+
+    const rowH = 32;
+    const pxPerBeatTop = Math.max(18, (w - 24) / TOTAL_BEATS);
+
+    // Grid lines
+    for (let b = 0; b <= TOTAL_BEATS; b += 4) {
+      const x = Math.floor(b * pxPerBeatTop) + 0.5;
+      ctx.strokeStyle = '#2e2e35';
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+
+    state.tracks.forEach((tr, idx) => {
+      const y = idx * rowH;
+      const isAct = tr.id === state.activeTrackId;
+      // Row background
+      ctx.fillStyle = isAct ? '#23252c' : '#1b1b1e';
+      ctx.fillRect(0, y, w, rowH);
+      ctx.strokeStyle = '#141416';
+      ctx.beginPath();
+      ctx.moveTo(0, y + rowH - 0.5);
+      ctx.lineTo(w, y + rowH - 0.5);
+      ctx.stroke();
+
+      // Region block across 8 bars
+      const rw = TOTAL_BEATS * pxPerBeatTop;
+      const [r, g, b] = hexToRgb(tr.color);
+      const alphaBody = tr.visible ? (isAct ? 0.42 : (state.focusMode ? 0.16 : 0.30)) : 0.08;
+      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alphaBody})`;
+      roundRect(ctx, 1, y + 2, rw - 2, rowH - 4, 4);
+      ctx.fill();
+
+      // Region top strip (bright pale header when active/selected, authentic Logic!)
+      ctx.fillStyle = isAct
+        ? `rgba(${Math.min(255, r + 90)}, ${Math.min(255, g + 90)}, ${Math.min(255, b + 90)}, 0.95)`
+        : `rgba(${r}, ${g}, ${b}, ${tr.visible ? 0.65 : 0.25})`;
+      roundRect(ctx, 1, y + 2, rw - 2, 10, 3);
+      ctx.fill();
+
+      ctx.fillStyle = isAct ? '#111115' : '#e6e6ee';
+      ctx.font = (isAct ? '600 ' : '500 ') + '9px ' + getComputedStyle(document.body).fontFamily;
+      ctx.fillText(tr.name + (isAct ? '  ●' : ''), 7, y + 9.5);
+
+      // Border highlight on active track region
+      if (isAct) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 1;
+        roundRect(ctx, 1.5, y + 2.5, rw - 3, rowH - 5, 4);
+        ctx.stroke();
+      }
+
+      // Mini MIDI notes preview inside region
+      const minP = 32, maxP = 80;
+      ctx.fillStyle = isAct ? '#ffffff' : `rgba(255,255,255,${state.focusMode ? 0.32 : 0.65})`;
+      for (const n of tr.notes) {
+        if (n.pitch < 36) continue;
+        const nx = n.start * pxPerBeatTop;
+        const nw = Math.max(2, n.dur * pxPerBeatTop);
+        const norm = 1 - Math.max(0, Math.min(1, (n.pitch - minP) / (maxP - minP)));
+        const ny = y + 13 + norm * (rowH - 17);
+        ctx.fillRect(nx, ny, nw, 1.8);
+      }
+    });
+
+    // Playhead
+    const phX = state.playhead * pxPerBeatTop;
+    ctx.strokeStyle = '#e8e8ee';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(phX, 0);
+    ctx.lineTo(phX, h);
+    ctx.stroke();
+  }
+
+  /* ==================== BOTTOM MIDI DRAW / AUTOMATION CANVAS ==================== */
+  function renderCCCanvas() {
+    if (document.getElementById('ccSection').classList.contains('hidden')) return;
+    const { w, h, ctx } = setupHiDPI(ccCanvas);
+    ctx.fillStyle = '#19191d';
+    ctx.fillRect(0, 0, w, h);
+
+    const padTop = 10, padBot = 8;
+    const usableH = h - padTop - padBot;
+
+    // Horizontal guide lines (0, 64, 127)
+    [0, 0.5, 1].forEach(f => {
+      const y = Math.floor(padTop + f * usableH) + 0.5;
+      ctx.strokeStyle = '#27272e';
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    });
+
+    // Vertical bar lines synced with Piano Roll scrollX
+    for (let b = 0; b <= TOTAL_BEATS; b++) {
+      const x = Math.floor(b * state.pxPerBeat - state.scrollX) + 0.5;
+      if (x < 0 || x > w) continue;
+      ctx.strokeStyle = (b % 4 === 0) ? '#36363f' : '#232329';
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+
+    const activeTr = getActiveTrack();
+
+    if (state.ccLane === 'velocity') {
+      // Inactive voices velocity stems (ghosted)
+      if (state.ghostCC) {
+        for (const tr of state.tracks) {
+          if (!tr.visible || tr.id === activeTr.id) continue;
+          const alpha = state.focusMode ? Math.max(0.14, state.dimOpacity * 0.85) : 0.7;
+          for (const n of tr.notes) {
+            const x = n.start * state.pxPerBeat - state.scrollX + 3;
+            if (x < -10 || x > w + 10) continue;
+            const y = padTop + (1 - n.vel / 127) * usableH;
+            ctx.strokeStyle = dimColor(getNoteColor(n, tr), alpha);
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(x, h - padBot);
+            ctx.lineTo(x, y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Active voice velocity stems (bright & interactive!)
+      if (activeTr && activeTr.visible) {
+        for (const n of activeTr.notes) {
+          const x = n.start * state.pxPerBeat - state.scrollX + 3;
+          if (x < -10 || x > w + 10) continue;
+          const y = padTop + (1 - n.vel / 127) * usableH;
+          const col = getNoteColor(n, activeTr);
+          const sel = state.selectedNoteIds.has(n.id);
+          ctx.strokeStyle = sel ? '#ffffff' : col;
+          ctx.lineWidth = sel ? 2.6 : 2.2;
+          ctx.beginPath();
+          ctx.moveTo(x, h - padBot);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+
+          ctx.fillStyle = sel ? '#ffffff' : col;
+          ctx.beginPath();
+          ctx.arc(x, y, sel ? 4 : 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else {
+      // CC11 or CC1 Automation Curve
+      const key = state.ccLane;
+      if (state.ghostCC) {
+        for (const tr of state.tracks) {
+          if (!tr.visible || tr.id === activeTr.id) continue;
+          drawCCCurve(ctx, tr[key], tr.color, false, w, h, padTop, padBot, usableH);
+        }
+      }
+      if (activeTr && activeTr.visible) {
+        drawCCCurve(ctx, activeTr[key], activeTr.color, true, w, h, padTop, padBot, usableH);
+      }
+    }
+
+    // Playhead
+    const phX = state.playhead * state.pxPerBeat - state.scrollX;
+    if (phX >= 0 && phX <= w) {
+      ctx.strokeStyle = '#e8e8ee';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(phX, 0);
+      ctx.lineTo(phX, h);
+      ctx.stroke();
+    }
+  }
+
+  function drawCCCurve(ctx, pts, color, isActive, w, h, padTop, padBot, usableH) {
+    if (!pts || !pts.length) return;
+    const [r, g, b] = hexToRgb(color);
+    const dimmed = state.focusMode && !isActive;
+
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = p.beat * state.pxPerBeat - state.scrollX;
+      const y = padTop + (1 - p.val / 127) * usableH;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+
+    ctx.strokeStyle = dimmed
+      ? `rgba(${r},${g},${b},${Math.max(0.18, state.dimOpacity * 0.9)})`
+      : color;
+    ctx.lineWidth = dimmed ? 1.2 : 2;
+    ctx.stroke();
+
+    if (!dimmed) {
+      // Translucent Logic MIDI Draw fill under active curve
+      const last = pts[pts.length - 1];
+      const first = pts[0];
+      ctx.lineTo(last.beat * state.pxPerBeat - state.scrollX, h - padBot);
+      ctx.lineTo(first.beat * state.pxPerBeat - state.scrollX, h - padBot);
+      ctx.closePath();
+      ctx.fillStyle = `rgba(${r},${g},${b},0.16)`;
+      ctx.fill();
+
+      // Draggable nodes
+      for (const p of pts) {
+        const x = p.beat * state.pxPerBeat - state.scrollX;
+        const y = padTop + (1 - p.val / 127) * usableH;
+        if (x < -8 || x > w + 8) continue;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  /* ============================================================================
+   * 8. PIANO ROLL INTERACTION (EDITING, GHOST PROTECTION, DBL-CLICK SWITCH)
+   * ============================================================================ */
+  function hitTestNote(mx, my) {
+    const rh = state.rowHeight;
+    // First test Active track notes (always highest Z-order!)
+    const activeTr = getActiveTrack();
+    const checkTrack = (tr) => {
+      if (!tr || !tr.visible) return null;
+      for (let i = tr.notes.length - 1; i >= 0; i--) {
+        const n = tr.notes[i];
+        const x = beatToX(n.start);
+        const nw = Math.max(5, n.dur * state.pxPerBeat - 1);
+        const y = pitchToY(n.pitch);
+        if (mx >= x && mx <= x + nw && my >= y && my <= y + rh) {
+          const isResizeEdge = (mx >= x + nw - 7) && nw > 12;
+          return { note: n, track: tr, isResizeEdge };
+        }
+      }
+      return null;
+    };
+
+    const hitActive = checkTrack(activeTr);
+    if (hitActive) return { ...hitActive, isDimmed: false };
+
+    // Then test other visible tracks
+    for (const tr of state.tracks) {
+      if (tr.id === activeTr.id) continue;
+      const hit = checkTrack(tr);
+      if (hit) return { ...hit, isDimmed: state.focusMode };
+    }
+    return null;
+  }
+
+  let dragOp = null;
+
+  prCanvas.addEventListener('mousedown', (e) => {
+    const rect = prCanvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    // Close open menus
+    closeAllPopovers();
+
+    // Click in Ruler -> scrub playhead
+    if (my < RULER_H && mx >= KEY_W) {
+      state.playhead = Math.max(0, Math.min(TOTAL_BEATS, xToBeat(mx)));
+      document.getElementById('lcdPos').textContent = formatBarsBeats(state.playhead);
+      dragOp = { type: 'scrub' };
+      renderAll();
+      return;
+    }
+
+    // Click on Piano Keys -> preview active voice pitch!
+    if (mx < KEY_W && my >= RULER_H) {
+      const p = yToPitch(my);
+      if (p >= MIN_PITCH && p <= MAX_PITCH) {
+        triggerStringNote(getActiveTrack(), p, 0.55, 92);
+      }
+      return;
+    }
+
+    const hit = hitTestNote(mx, my);
+    const activeTr = getActiveTrack();
+    const effectiveTool = (e.metaKey || e.ctrlKey) ? 'pencil' : state.tool;
+
+    // ★ GHOST NOTE PROTECTION IN FOCUS MODE!
+    if (hit && hit.isDimmed && state.focusMode) {
+      if (effectiveTool === 'pencil') {
+        // Drawing right over a dimmed voice creates a note in the ACTIVE voice (just like Cubase!)
+        createAndDragNewNote(activeTr, mx, my);
+        return;
+      }
+      if (effectiveTool === 'eraser') {
+        showToast(t('toastGhostGuard', hit.track.shortName));
+        return;
+      }
+      // Pointer mode on a dimmed note: DO NOT touch the dimmed note! Allow marquee selection cleanly
+      if (!e.shiftKey) state.selectedNoteIds.clear();
+      marquee = { x0: mx, y0: my, x1: mx, y1: my, startedOnGhost: hit.track };
+      dragOp = { type: 'marquee' };
+      renderPianoRoll();
+      return;
+    }
+
+    // Eraser tool on editable note
+    if (effectiveTool === 'eraser' && hit) {
+      pushUndo();
+      hit.track.notes = hit.track.notes.filter(n => n.id !== hit.note.id);
+      state.selectedNoteIds.delete(hit.note.id);
+      renderAll();
+      return;
+    }
+
+    // Pencil tool -> create note strictly in ACTIVE voice
+    if (effectiveTool === 'pencil' && !hit) {
+      createAndDragNewNote(activeTr, mx, my);
+      return;
+    }
+
+    // Hit an editable note
+    if (hit) {
+      if (hit.isResizeEdge) {
+        pushUndo();
+        if (!state.selectedNoteIds.has(hit.note.id)) {
+          state.selectedNoteIds.clear();
+          state.selectedNoteIds.add(hit.note.id);
+        }
+        const targets = getSelectedNotesEditable();
+        dragOp = {
+          type: 'resize',
+          startBeat: xToBeat(mx),
+          origDurs: targets.map(n => ({ note: n, dur: n.dur }))
+        };
+      } else {
+        if (e.shiftKey) {
+          if (state.selectedNoteIds.has(hit.note.id)) state.selectedNoteIds.delete(hit.note.id);
+          else state.selectedNoteIds.add(hit.note.id);
+        } else if (!state.selectedNoteIds.has(hit.note.id)) {
+          state.selectedNoteIds.clear();
+          state.selectedNoteIds.add(hit.note.id);
+        }
+        triggerStringNote(hit.track, hit.note.pitch, 0.35, hit.note.vel);
+        updateInspectorVelocity();
+        pushUndo();
+        const targets = getSelectedNotesEditable();
+        dragOp = {
+          type: 'move',
+          startBeat: xToBeat(mx),
+          startPitch: yToPitch(my),
+          lastPitch: hit.note.pitch,
+          origNotes: targets.map(n => ({ note: n, start: n.start, pitch: n.pitch })),
+          track: hit.track
+        };
+      }
+      renderAll();
+      return;
+    }
+
+    // Empty space in Pointer mode -> Marquee box-select
+    if (!e.shiftKey) state.selectedNoteIds.clear();
+    marquee = { x0: mx, y0: my, x1: mx, y1: my };
+    dragOp = { type: 'marquee' };
+    renderAll();
+  });
+
+  function createAndDragNewNote(track, mx, my) {
+    const pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, yToPitch(my)));
+    const start = snapBeat(xToBeat(mx));
+    const dur = Math.max(0.25, state.snap || 0.5);
+    pushUndo();
+    const n = { id: nextNoteId++, trackId: track.id, pitch, start, dur, vel: Number(document.getElementById('inspVelSlider').value) || 90 };
+    track.notes.push(n);
+    state.selectedNoteIds.clear();
+    state.selectedNoteIds.add(n.id);
+    triggerStringNote(track, pitch, 0.4, n.vel);
+    dragOp = {
+      type: 'resize',
+      startBeat: start + dur,
+      origDurs: [{ note: n, dur: n.dur }]
+    };
+    renderAll();
+  }
+
+  prCanvas.addEventListener('dblclick', (e) => {
+    const rect = prCanvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    if (mx < KEY_W || my < RULER_H) return;
+
+    const hit = hitTestNote(mx, my);
+    // Double-click dimmed ghost note -> jump to editing that voice!
+    if (hit && hit.isDimmed && state.focusMode) {
+      if (state.dblClickSwitch) {
+        setActiveTrack(hit.track.id, true);
+        state.selectedNoteIds.clear();
+        state.selectedNoteIds.add(hit.note.id);
+        renderAll();
+      } else {
+        showToast(t('toastGhostGuard', hit.track.shortName));
+      }
+      return;
+    }
+
+    // Double-click empty grid -> quickly draw a new note in Active Voice (Logic convenience!)
+    if (!hit) {
+      const activeTr = getActiveTrack();
+      const pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, yToPitch(my)));
+      const start = snapBeat(xToBeat(mx));
+      pushUndo();
+      const n = { id: nextNoteId++, trackId: activeTr.id, pitch, start, dur: 1.0, vel: 92 };
+      activeTr.notes.push(n);
+      state.selectedNoteIds.clear();
+      state.selectedNoteIds.add(n.id);
+      triggerStringNote(activeTr, pitch, 0.45, n.vel);
+      renderAll();
+    }
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    const rect = prCanvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    if (!dragOp) {
+      // Hover readout & cursor
+      if (mx >= KEY_W && my >= RULER_H && mx <= rect.width && my <= rect.height) {
+        const p = Math.max(MIN_PITCH, Math.min(MAX_PITCH, yToPitch(my)));
+        const b = Math.max(0, xToBeat(mx));
+        document.getElementById('hoverPosReadout').textContent = `${pitchName(p).padEnd(3, ' ')} ${formatBarsBeats(b)}`;
+        const hit = hitTestNote(mx, my);
+        const prevHoverId = hoverInfo ? hoverInfo.note.id : null;
+        hoverInfo = hit;
+        if (hit && !hit.isDimmed && hit.isResizeEdge) prCanvas.style.cursor = 'ew-resize';
+        else if (hit && !hit.isDimmed) prCanvas.style.cursor = state.tool === 'eraser' ? 'not-allowed' : 'grab';
+        else if (state.tool === 'pencil') prCanvas.style.cursor = 'crosshair';
+        else prCanvas.style.cursor = 'default';
+        if ((hoverInfo ? hoverInfo.note.id : null) !== prevHoverId) renderPianoRoll();
+      } else if (hoverInfo) {
+        hoverInfo = null;
+        renderPianoRoll();
+      }
+      return;
+    }
+
+    if (dragOp.type === 'scrub') {
+      state.playhead = Math.max(0, Math.min(TOTAL_BEATS, xToBeat(mx)));
+      document.getElementById('lcdPos').textContent = formatBarsBeats(state.playhead);
+      renderAll();
+      return;
+    }
+
+    if (dragOp.type === 'move') {
+      const curBeat = xToBeat(mx);
+      const curPitch = yToPitch(my);
+      let dBeat = curBeat - dragOp.startBeat;
+      if (state.snapEnabled) dBeat = Math.round(dBeat / state.snap) * state.snap;
+      const dPitch = curPitch - dragOp.startPitch;
+      let played = false;
+      for (const item of dragOp.origNotes) {
+        const newStart = Math.max(0, Math.min(TOTAL_BEATS - 0.125, item.start + dBeat));
+        const newPitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, item.pitch + dPitch));
+        if (!played && newPitch !== item.note.pitch) {
+          triggerStringNote(dragOp.track, newPitch, 0.22, item.note.vel);
+          played = true;
+        }
+        item.note.start = newStart;
+        item.note.pitch = newPitch;
+      }
+      renderAll();
+      return;
+    }
+
+    if (dragOp.type === 'resize') {
+      const curBeat = xToBeat(mx);
+      let dBeat = curBeat - dragOp.startBeat;
+      if (state.snapEnabled) dBeat = Math.round(dBeat / state.snap) * state.snap;
+      for (const item of dragOp.origDurs) {
+        item.note.dur = Math.max(0.125, Math.min(TOTAL_BEATS - item.note.start, item.dur + dBeat));
+      }
+      renderAll();
+      return;
+    }
+
+    if (dragOp.type === 'marquee' && marquee) {
+      marquee.x1 = mx;
+      marquee.y1 = my;
+      const rx0 = Math.min(marquee.x0, marquee.x1);
+      const rx1 = Math.max(marquee.x0, marquee.x1);
+      const ry0 = Math.min(marquee.y0, marquee.y1);
+      const ry1 = Math.max(marquee.y0, marquee.y1);
+
+      // Select ONLY editable tracks (strictly Active Track when Focus Mode is ON!)
+      state.selectedNoteIds.clear();
+      const tracksToCheck = state.focusMode ? [getActiveTrack()] : state.tracks.filter(x => x.visible);
+      for (const tr of tracksToCheck) {
+        if (!tr || !tr.visible) continue;
+        for (const n of tr.notes) {
+          const nx0 = beatToX(n.start);
+          const nx1 = nx0 + Math.max(5, n.dur * state.pxPerBeat);
+          const ny0 = pitchToY(n.pitch);
+          const ny1 = ny0 + state.rowHeight;
+          if (nx1 >= rx0 && nx0 <= rx1 && ny1 >= ry0 && ny0 <= ry1) {
+            state.selectedNoteIds.add(n.id);
+          }
+        }
+      }
+      updateInspectorVelocity();
+      renderPianoRoll();
+      renderCCCanvas();
+    }
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!dragOp) return;
+    if (dragOp.type === 'marquee' && marquee) {
+      const moved = Math.hypot(marquee.x1 - marquee.x0, marquee.y1 - marquee.y0);
+      if (moved < 4 && marquee.startedOnGhost) {
+        showToast(t('toastGhostGuard', marquee.startedOnGhost.shortName));
+      }
+      marquee = null;
+    }
+    dragOp = null;
+    renderAll();
+  });
+
+  // Trackpad / Mouse Wheel Scroll & Pinch-Zoom
+  prCanvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) {
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      state.pxPerBeat = Math.max(40, Math.min(220, state.pxPerBeat * factor));
+      syncZoomSliders();
+    } else {
+      state.scrollX += e.deltaX;
+      state.scrollY += e.deltaY;
+    }
+    clampScroll();
+    renderPianoRoll();
+    renderCCCanvas();
+  }, { passive: false });
+
+  function getSelectedNotesEditable() {
+    const list = [];
+    const tracks = state.focusMode ? [getActiveTrack()] : state.tracks;
+    for (const tr of tracks) {
+      for (const n of tr.notes) {
+        if (state.selectedNoteIds.has(n.id)) list.push(n);
+      }
+    }
+    return list;
+  }
+
+  /* ==================== CC / VELOCITY LANE INTERACTION ==================== */
+  let ccDragging = false;
+
+  function applyCCPaint(e) {
+    const rect = ccCanvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const padTop = 10, padBot = 8;
+    const usableH = rect.height - padTop - padBot;
+    const val = Math.max(1, Math.min(127, Math.round((1 - (my - padTop) / usableH) * 127)));
+    const beat = Math.max(0, Math.min(TOTAL_BEATS, (mx + state.scrollX) / state.pxPerBeat));
+    const activeTr = getActiveTrack();
+
+    if (state.ccLane === 'velocity') {
+      // Edit nearest active note's velocity within tolerance
+      let best = null, bestDist = 0.45;
+      for (const n of activeTr.notes) {
+        const d = Math.abs(n.start - beat);
+        if (d < bestDist) { bestDist = d; best = n; }
+      }
+      if (best) {
+        best.vel = val;
+        document.getElementById('inspVelVal').textContent = val;
+        renderPianoRoll();
+        renderCCCanvas();
+      }
+    } else {
+      const pts = activeTr[state.ccLane];
+      // Update nearby point or insert new automation node
+      let existing = pts.find(p => Math.abs(p.beat - beat) < 0.35);
+      if (existing) {
+        existing.val = val;
+      } else {
+        pts.push({ beat: Math.round(beat * 4) / 4, val });
+        pts.sort((a, b) => a.beat - b.beat);
+      }
+      renderCCCanvas();
+    }
+  }
+
+  ccCanvas.addEventListener('mousedown', (e) => {
+    pushUndo();
+    ccDragging = true;
+    applyCCPaint(e);
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (ccDragging) applyCCPaint(e);
+  });
+  window.addEventListener('mouseup', () => { ccDragging = false; });
+
+  /* ============================================================================
+   * 9. UI SYNC & VOICE SWITCHING
+   * ============================================================================ */
+  function setActiveTrack(trackId, notify = false) {
+    const tr = getTrackById(trackId);
+    if (!tr) return;
+    tr.visible = true; // Activating a voice automatically ensures it is visible
+    state.activeTrackId = trackId;
+    state.selectedNoteIds.clear();
+
+    if (notify) {
+      showToast(state.focusMode ? t('toastSwitched', tr.name) : t('toastSwitchedAll', tr.name), tr.color);
+    }
+    syncAllUI();
+    renderAll();
+  }
+
+  function toggleFocusMode(forceVal) {
+    state.focusMode = typeof forceVal === 'boolean' ? forceVal : !state.focusMode;
+    if (state.focusMode) {
+      // Clear any selections belonging to now-dimmed tracks
+      const activeIds = new Set(getActiveTrack().notes.map(n => n.id));
+      for (const id of Array.from(state.selectedNoteIds)) {
+        if (!activeIds.has(id)) state.selectedNoteIds.delete(id);
+      }
+      showToast(t('toastFocusOn'), '#1e7ff5');
+    } else {
+      showToast(t('toastFocusOff'));
+    }
+    syncAllUI();
+    renderAll();
+  }
+
+  function syncAllUI() {
+    const activeTr = getActiveTrack();
+    const visibleCount = state.tracks.filter(tr => tr.visible).length;
+
+    // Top LCD & Top-Right Voice Selector Button
+    document.getElementById('lcdActiveVoice').textContent = activeTr.shortName;
+    document.getElementById('lcdActiveVoice').style.color = activeTr.color;
+    document.getElementById('activeVoiceName').textContent = activeTr.name;
+    const dot = document.getElementById('activeVoiceDot');
+    dot.style.background = activeTr.color;
+    dot.style.color = activeTr.color;
+
+    // Focus Cluster State
+    const cluster = document.getElementById('voiceFocusCluster');
+    const btnFocus = document.getElementById('btnFocusMode');
+    cluster.classList.toggle('focus-on', state.focusMode);
+    btnFocus.classList.toggle('active', state.focusMode);
+
+    // Status Banner
+    const pill = document.getElementById('focusStatusPill');
+    pill.textContent = state.focusMode ? t('focusOnBanner') : t('focusOffBanner');
+    pill.style.color = state.focusMode ? '#68b2ff' : '#9696a2';
+
+    // Quick Color Button
+    document.getElementById('quickColorLabel').textContent =
+      state.colorMode === 'velocity' ? t('colorVelShort') : t('colorRegShort');
+    document.getElementById('chkColorVel').textContent = state.colorMode === 'velocity' ? '✓' : '';
+    document.getElementById('chkColorReg').textContent = state.colorMode === 'region' ? '✓' : '';
+    document.getElementById('chkNoteLabels').textContent = state.showNoteLabels ? '✓' : '';
+    document.getElementById('chkKsZone').textContent = state.showKeyswitchZone ? '✓' : '';
+
+    // Inspector Header Card
+    document.getElementById('inspRegionTitle').textContent = activeTr.name;
+    document.getElementById('inspRegionSub').textContent = state.focusMode
+      ? t('subEditingLocked', Math.max(0, visibleCount - 1))
+      : t('subEditingAll', visibleCount);
+    const badge = document.getElementById('inspBadge');
+    const [r, g, b] = hexToRgb(activeTr.color);
+    badge.style.background = `rgba(${r},${g},${b},0.25)`;
+    badge.style.color = activeTr.color;
+    document.getElementById('inspVoiceCount').textContent = `${visibleCount}/${state.tracks.length}`;
+
+    // Rebuild Tracks Area Headers
+    renderTracksHeadersDOM();
+    // Rebuild Popover Voice List
+    renderPopoverListDOM();
+    // Rebuild Inspector Voice List
+    renderInspectorVoiceListDOM();
+  }
+
+  function renderTracksHeadersDOM() {
+    const container = document.getElementById('tracksHeaders');
+    container.innerHTML = '';
+    state.tracks.forEach((tr, idx) => {
+      const row = document.createElement('div');
+      row.className = 'track-header-row' + (tr.id === state.activeTrackId ? ' active-track' : '');
+      const [r, g, b] = hexToRgb(tr.color);
+      row.innerHTML = `
+        <div class="track-color-strip" style="background: ${tr.color}; opacity: ${tr.visible ? 1 : 0.3};"></div>
+        <span class="track-num">${idx + 1}</span>
+        <div class="track-icon" style="background: rgba(${r},${g},${b},0.24); color: ${tr.color};">♪</div>
+        <div class="track-name-col">
+          <span class="track-title">${tr.name}</span>
+        </div>
+        <div class="track-ms-btns">
+          <button class="mini-ms ${tr.muted ? 'muted' : ''}" data-act="mute" title="Mute">M</button>
+          <button class="mini-ms ${tr.soloed ? 'soloed' : ''}" data-act="solo" title="Solo">S</button>
+        </div>
+      `;
+      row.addEventListener('click', (e) => {
+        const btn = e.target.closest('.mini-ms');
+        if (btn) {
+          e.stopPropagation();
+          if (btn.dataset.act === 'mute') tr.muted = !tr.muted;
+          if (btn.dataset.act === 'solo') tr.soloed = !tr.soloed;
+          syncAllUI();
+          return;
+        }
+        setActiveTrack(tr.id, true);
+      });
+      container.appendChild(row);
+    });
+  }
+
+  function renderPopoverListDOM() {
+    const list = document.getElementById('popoverVoiceList');
+    const q = (document.getElementById('voiceSearchInput').value || '').trim().toLowerCase();
+    list.innerHTML = '';
+
+    state.tracks.forEach((tr, idx) => {
+      if (q && !tr.name.toLowerCase().includes(q) && !tr.shortName.toLowerCase().includes(q)) return;
+      const isAct = tr.id === state.activeTrackId;
+      const item = document.createElement('div');
+      item.className = 'popover-item' + (isAct ? ' active' : '');
+      item.innerHTML = `
+        <div class="popover-item-left">
+          <span class="popover-key-hint">${idx + 1}</span>
+          <span class="voice-dot" style="background: ${tr.color}; color: ${tr.color}; opacity: ${tr.visible ? 1 : 0.3};"></span>
+          <div class="popover-item-info">
+            <span class="popover-item-name">${tr.name}</span>
+            <span class="popover-item-meta">[1 1 1 1] · Ch ${tr.channel} · ${tr.notes.length} notes</span>
+          </div>
+        </div>
+        <div class="popover-item-actions">
+          <button class="eye-btn ${tr.visible ? '' : 'hidden-voice'}" data-act="vis" title="显示/隐藏参考声部">👁</button>
+          <button class="mini-ms ${tr.soloed ? 'soloed' : ''}" data-act="solo" title="Solo">S</button>
+        </div>
+      `;
+      item.addEventListener('click', (e) => {
+        const actBtn = e.target.closest('[data-act]');
+        if (actBtn) {
+          e.stopPropagation();
+          if (actBtn.dataset.act === 'vis') {
+            tr.visible = !tr.visible;
+            if (!tr.visible && tr.id === state.activeTrackId) {
+              const other = state.tracks.find(x => x.visible);
+              if (other) state.activeTrackId = other.id;
+            }
+          } else if (actBtn.dataset.act === 'solo') {
+            tr.soloed = !tr.soloed;
+          }
+          syncAllUI();
+          renderAll();
+          return;
+        }
+        setActiveTrack(tr.id, true);
+        document.getElementById('voicePopover').classList.remove('open');
+      });
+      list.appendChild(item);
+    });
+  }
+
+  function renderInspectorVoiceListDOM() {
+    const list = document.getElementById('inspVoiceList');
+    list.innerHTML = '';
+    state.tracks.forEach((tr, idx) => {
+      const isAct = tr.id === state.activeTrackId;
+      const row = document.createElement('div');
+      row.className = 'insp-voice-row' + (isAct ? ' active' : (state.focusMode ? ' dimmed-row' : ''));
+      row.innerHTML = `
+        <div style="display:flex; align-items:center; gap:6px; overflow:hidden;">
+          <span style="font-family:var(--font-mono); font-size:9.5px; color:#888894;">${idx + 1}</span>
+          <span class="voice-dot" style="background:${tr.color}; color:${tr.color}; width:7px; height:7px;"></span>
+          <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:11px; color:${isAct ? '#fff' : '#c4c4ce'};">${tr.shortName}</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <span style="font-family:var(--font-mono); font-size:9px; color:#777782;">Ch${tr.channel}</span>
+          <button class="eye-btn ${tr.visible ? '' : 'hidden-voice'}" style="width:18px; height:16px; font-size:11px;" data-act="vis">👁</button>
+        </div>
+      `;
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('[data-act="vis"]')) {
+          e.stopPropagation();
+          tr.visible = !tr.visible;
+          syncAllUI();
+          renderAll();
+          return;
+        }
+        setActiveTrack(tr.id, true);
+      });
+      list.appendChild(row);
+    });
+  }
+
+  function updateInspectorVelocity() {
+    const sel = getSelectedNotesEditable();
+    if (sel.length) {
+      const avg = Math.round(sel.reduce((s, n) => s + n.vel, 0) / sel.length);
+      const sl = document.getElementById('inspVelSlider');
+      sl.value = avg;
+      sl.style.setProperty('--pct', `${(avg / 127) * 100}%`);
+      document.getElementById('inspVelVal').textContent = avg;
+    }
+  }
+
+  function updateTransportUI() {
+    const playBtn = document.getElementById('btnPlay');
+    playBtn.classList.toggle('active-green', state.isPlaying);
+    playBtn.textContent = state.isPlaying ? '❚❚' : '▶';
+    document.getElementById('btnCycle').classList.toggle('active-yellow', state.cycleEnabled);
+    document.getElementById('btnMetro').classList.toggle('active-purple', state.metronome);
+  }
+
+  function syncZoomSliders() {
+    const zx = document.getElementById('zoomXSlider');
+    zx.value = state.pxPerBeat;
+    zx.style.setProperty('--pct', `${((state.pxPerBeat - 40) / (220 - 40)) * 100}%`);
+    const zy = document.getElementById('zoomYSlider');
+    zy.value = state.rowHeight;
+    zy.style.setProperty('--pct', `${((state.rowHeight - 9) / (24 - 9)) * 100}%`);
+  }
+
+  function applyLanguage() {
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const k = el.getAttribute('data-i18n');
+      el.textContent = t(k);
+    });
+    document.getElementById('voiceSearchInput').placeholder = t('searchPlaceholder');
+    document.getElementById('btnLang').textContent = lang === 'zh' ? 'EN' : '中文';
+    syncAllUI();
+    renderAll();
+  }
+
+  let toastTimer = null;
+  function showToast(msg, dotColor) {
+    const el = document.getElementById('toast');
+    el.innerHTML = dotColor
+      ? `<span class="voice-dot" style="background:${dotColor}; color:${dotColor};"></span><span>${msg}</span>`
+      : `<span>${msg}</span>`;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
+  }
+
+  function closeAllPopovers() {
+    document.getElementById('voicePopover').classList.remove('open');
+    document.getElementById('viewDropdown').classList.remove('open');
+  }
+
+  function renderAll() {
+    renderPianoRoll();
+    renderTracksCanvas();
+    renderCCCanvas();
+  }
+
+  /* ============================================================================
+   * 10. EVENT WIRING & KEYBOARD SHORTCUTS
+   * ============================================================================ */
+  // Top-right Voice Popover Toggle
+  document.getElementById('voiceSelectorBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const pop = document.getElementById('voicePopover');
+    const wasOpen = pop.classList.contains('open');
+    closeAllPopovers();
+    if (!wasOpen) {
+      pop.classList.add('open');
+      document.getElementById('voiceSearchInput').value = '';
+      renderPopoverListDOM();
+      setTimeout(() => document.getElementById('voiceSearchInput').focus(), 20);
+    }
+  });
+  document.getElementById('voicePopover').addEventListener('click', e => e.stopPropagation());
+  document.getElementById('voiceSearchInput').addEventListener('input', renderPopoverListDOM);
+
+  // Focus Mode Toggle
+  document.getElementById('btnFocusMode').addEventListener('click', () => toggleFocusMode());
+
+  // Quick Color Mode Toggle
+  document.getElementById('btnQuickColor').addEventListener('click', () => {
+    state.colorMode = state.colorMode === 'velocity' ? 'region' : 'velocity';
+    syncAllUI();
+    renderAll();
+  });
+
+  // Dim Opacity Slider
+  document.getElementById('dimOpacitySlider').addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    state.dimOpacity = v / 100;
+    document.getElementById('dimOpacityVal').textContent = `${v}%`;
+    e.target.style.setProperty('--pct', `${((v - 10) / 55) * 100}%`);
+    renderAll();
+  });
+
+  document.getElementById('chkDblClickSwitch').addEventListener('change', (e) => {
+    state.dblClickSwitch = e.target.checked;
+  });
+  document.getElementById('chkGhostCC').addEventListener('change', (e) => {
+    state.ghostCC = e.target.checked;
+    renderCCCanvas();
+  });
+
+  // View Dropdown
+  document.getElementById('btnViewMenu').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const dd = document.getElementById('viewDropdown');
+    const wasOpen = dd.classList.contains('open');
+    closeAllPopovers();
+    if (!wasOpen) dd.classList.add('open');
+  });
+  document.getElementById('viewDropdown').addEventListener('click', (e) => {
+    const item = e.target.closest('.dropdown-item');
+    if (!item) return;
+    const act = item.dataset.action;
+    if (act === 'color-velocity') state.colorMode = 'velocity';
+    if (act === 'color-region') state.colorMode = 'region';
+    if (act === 'toggle-labels') state.showNoteLabels = !state.showNoteLabels;
+    if (act === 'toggle-ks') state.showKeyswitchZone = !state.showKeyswitchZone;
+    if (act === 'reset-demo') {
+      stopPlayback();
+      const prevLang = lang;
+      state = createInitialState();
+      lang = prevLang;
+      centerScrollOnNotes();
+    }
+    closeAllPopovers();
+    syncAllUI();
+    renderAll();
+  });
+
+  document.addEventListener('click', closeAllPopovers);
+
+  // Transport buttons
+  document.getElementById('btnPlay').addEventListener('click', () => {
+    if (state.isPlaying) stopPlayback(); else startPlayback();
+  });
+  document.getElementById('btnStop').addEventListener('click', () => {
+    stopPlayback();
+    renderAll();
+  });
+  document.getElementById('btnRewind').addEventListener('click', () => {
+    state.playhead = 0;
+    document.getElementById('lcdPos').textContent = formatBarsBeats(0);
+    renderAll();
+  });
+  document.getElementById('btnCycle').addEventListener('click', () => {
+    state.cycleEnabled = !state.cycleEnabled;
+    updateTransportUI();
+    renderPianoRoll();
+  });
+  document.getElementById('btnMetro').addEventListener('click', () => {
+    state.metronome = !state.metronome;
+    updateTransportUI();
+  });
+
+  // Tempo Drag
+  const tempoWrap = document.getElementById('lcdTempoWrap');
+  tempoWrap.addEventListener('mousedown', (e) => {
+    const startY = e.clientY;
+    const startTempo = state.tempo;
+    const onMove = (ev) => {
+      state.tempo = Math.max(40, Math.min(180, Math.round(startTempo + (startY - ev.clientY) * 0.5)));
+      document.getElementById('lcdTempo').textContent = state.tempo.toFixed(4);
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  });
+
+  // Master Volume
+  document.getElementById('masterVol').addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    state.masterVol = v / 100;
+    e.target.style.setProperty('--pct', `${v}%`);
+    if (masterGain) masterGain.gain.value = state.masterVol * 0.45;
+  });
+
+  // Panel toggles
+  document.getElementById('btnToggleInspector').addEventListener('click', (e) => {
+    const el = document.getElementById('prInspector');
+    el.classList.toggle('hidden');
+    e.currentTarget.classList.toggle('active-blue', !el.classList.contains('hidden'));
+    renderAll();
+  });
+  document.getElementById('btnToggleTracks').addEventListener('click', (e) => {
+    const el = document.getElementById('tracksSection');
+    el.classList.toggle('collapsed');
+    e.currentTarget.classList.toggle('active-blue', !el.classList.contains('collapsed'));
+    setTimeout(renderAll, 175);
+  });
+  const toggleCCPane = () => {
+    const el = document.getElementById('ccSection');
+    el.classList.toggle('hidden');
+    const vis = !el.classList.contains('hidden');
+    document.getElementById('btnToggleCC').classList.toggle('active-blue', vis);
+    document.getElementById('btnToolAuto').classList.toggle('active-blue', vis);
+    renderAll();
+  };
+  document.getElementById('btnToggleCC').addEventListener('click', toggleCCPane);
+  document.getElementById('btnToolAuto').addEventListener('click', toggleCCPane);
+
+  document.getElementById('btnMidiOut').addEventListener('click', (e) => {
+    state.midiOutSound = !state.midiOutSound;
+    e.currentTarget.classList.toggle('active-green', state.midiOutSound);
+  });
+
+  document.getElementById('btnSelectAllTracks').addEventListener('click', () => {
+    state.tracks.forEach(tr => tr.visible = true);
+    syncAllUI();
+    renderAll();
+  });
+
+  // Tools
+  function setTool(tool) {
+    state.tool = tool;
+    document.getElementById('toolPointer').classList.toggle('active-blue', tool === 'pointer');
+    document.getElementById('toolPencil').classList.toggle('active-blue', tool === 'pencil');
+    document.getElementById('toolEraser').classList.toggle('active-blue', tool === 'eraser');
+  }
+  document.getElementById('toolPointer').addEventListener('click', () => setTool('pointer'));
+  document.getElementById('toolPencil').addEventListener('click', () => setTool('pencil'));
+  document.getElementById('toolEraser').addEventListener('click', () => setTool('eraser'));
+  document.getElementById('btnUndo').addEventListener('click', undo);
+  document.getElementById('btnRedo').addEventListener('click', redo);
+
+  // Snap & Zoom
+  document.getElementById('btnSnap').addEventListener('click', (e) => {
+    state.snapEnabled = !state.snapEnabled;
+    e.currentTarget.classList.toggle('active-blue', state.snapEnabled);
+  });
+  document.getElementById('quantizeSelect').addEventListener('change', (e) => {
+    state.snap = Number(e.target.value);
+    const map = { 0.25: '1/16', 0.5: '1/8', 1: '1/4', 0.125: '1/32' };
+    document.getElementById('snapValText').textContent = map[state.snap] || '1/16';
+  });
+  document.getElementById('btnApplyQuantize').addEventListener('click', () => {
+    const q = Number(document.getElementById('quantizeSelect').value);
+    const str = Number(document.getElementById('qStrength').value) / 100;
+    const targets = getSelectedNotesEditable().length ? getSelectedNotesEditable() : getActiveTrack().notes;
+    pushUndo();
+    for (const n of targets) {
+      const snapped = Math.round(n.start / q) * q;
+      n.start = n.start + (snapped - n.start) * str;
+    }
+    showToast(t('toastQuantized', targets.length));
+    renderAll();
+  });
+  document.getElementById('qStrength').addEventListener('input', (e) => {
+    document.getElementById('qStrengthVal').textContent = e.target.value;
+    e.target.style.setProperty('--pct', `${e.target.value}%`);
+  });
+  document.getElementById('qSwing').addEventListener('input', (e) => {
+    document.getElementById('qSwingVal').textContent = e.target.value;
+    e.target.style.setProperty('--pct', `${e.target.value}%`);
+  });
+
+  // Inspector Velocity Slider
+  document.getElementById('inspVelSlider').addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    document.getElementById('inspVelVal').textContent = v;
+    e.target.style.setProperty('--pct', `${(v / 127) * 100}%`);
+    const sel = getSelectedNotesEditable();
+    if (sel.length) {
+      sel.forEach(n => n.vel = v);
+      renderPianoRoll();
+      renderCCCanvas();
+    }
+  });
+
+  document.getElementById('zoomXSlider').addEventListener('input', (e) => {
+    state.pxPerBeat = Number(e.target.value);
+    syncZoomSliders();
+    renderPianoRoll();
+    renderCCCanvas();
+  });
+  document.getElementById('zoomYSlider').addEventListener('input', (e) => {
+    state.rowHeight = Number(e.target.value);
+    syncZoomSliders();
+    renderPianoRoll();
+  });
+
+  // CC Lane Tabs
+  document.querySelectorAll('.cc-lane-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.cc-lane-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.ccLane = btn.dataset.lane;
+      renderCCCanvas();
+    });
+  });
+
+  // Tracks Canvas Click -> select active voice or scrub playhead
+  tracksCanvas.addEventListener('mousedown', (e) => {
+    const rect = tracksCanvas.getBoundingClientRect();
+    const idx = Math.floor((e.clientY - rect.top) / 32);
+    if (idx >= 0 && idx < state.tracks.length) {
+      setActiveTrack(state.tracks[idx].id, true);
+    }
+  });
+
+  // Language & Export & Web MIDI & Spec Modal
+  document.getElementById('btnLang').addEventListener('click', () => {
+    lang = lang === 'zh' ? 'en' : 'zh';
+    applyLanguage();
+  });
+  document.getElementById('btnExportMidi').addEventListener('click', exportStandardMidi);
+
+  document.getElementById('btnWebMidi').addEventListener('click', async () => {
+    if (!navigator.requestMIDIAccess) {
+      showToast(t('toastMidiNotSupported'));
+      return;
+    }
+    try {
+      const access = await navigator.requestMIDIAccess();
+      const outs = Array.from(access.outputs.values());
+      if (!outs.length) {
+        showToast(t('toastMidiNoDevice'));
+        return;
+      }
+      // Prefer macOS IAC Driver if present
+      midiOutput = outs.find(o => /iac/i.test(o.name)) || outs[0];
+      document.getElementById('btnWebMidi').classList.add('active-green');
+      showToast(t('toastMidiConnected', midiOutput.name), '#38b853');
+    } catch (_) {
+      showToast(t('toastMidiNoDevice'));
+    }
+  });
+
+  document.getElementById('btnSpec').addEventListener('click', () => {
+    document.getElementById('specModal').classList.add('open');
+  });
+  document.getElementById('btnCloseSpec').addEventListener('click', () => {
+    document.getElementById('specModal').classList.remove('open');
+  });
+  document.getElementById('btnCloseSpec2').addEventListener('click', () => {
+    document.getElementById('specModal').classList.remove('open');
+  });
+  document.getElementById('btnCopySpec').addEventListener('click', () => {
+    const txt = document.getElementById('specContent').innerText;
+    navigator.clipboard?.writeText(txt).then(() => showToast(t('toastCopied')));
+  });
+
+  document.getElementById('tabScore').addEventListener('click', () => showToast(t('toastTabNote')));
+  document.getElementById('tabStep').addEventListener('click', () => showToast(t('toastTabNote')));
+
+  // Keyboard Shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (state.isPlaying) stopPlayback(); else startPlayback();
+      return;
+    }
+    if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
+      const idx = Number(e.key) - 1;
+      if (state.tracks[idx]) setActiveTrack(state.tracks[idx].id, true);
+      return;
+    }
+    if (e.key === '[' || e.key === ']') {
+      const idx = state.tracks.findIndex(tr => tr.id === state.activeTrackId);
+      const next = (idx + (e.key === ']' ? 1 : -1) + state.tracks.length) % state.tracks.length;
+      setActiveTrack(state.tracks[next].id, true);
+      return;
+    }
+    if (e.key.toLowerCase() === 'f') { toggleFocusMode(); return; }
+    if (e.key.toLowerCase() === 'v') { setTool('pointer'); return; }
+    if (e.key.toLowerCase() === 'p') { setTool('pencil'); return; }
+    if (e.key.toLowerCase() === 'e') { setTool('eraser'); return; }
+    if (e.key.toLowerCase() === 'a' && !(e.metaKey || e.ctrlKey)) { toggleCCPane(); return; }
+    if (e.key.toLowerCase() === 'c' && !(e.metaKey || e.ctrlKey)) {
+      state.cycleEnabled = !state.cycleEnabled; updateTransportUI(); renderPianoRoll(); return;
+    }
+    if (e.key.toLowerCase() === 'k') {
+      state.metronome = !state.metronome; updateTransportUI(); return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) redo(); else undo();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      state.selectedNoteIds.clear();
+      const tracks = state.focusMode ? [getActiveTrack()] : state.tracks.filter(x => x.visible);
+      tracks.forEach(tr => tr.notes.forEach(n => state.selectedNoteIds.add(n.id)));
+      renderAll();
+      return;
+    }
+    if (e.key === 'Backspace' || e.key === 'Delete') {
+      if (!state.selectedNoteIds.size) return;
+      pushUndo();
+      const tracks = state.focusMode ? [getActiveTrack()] : state.tracks;
+      for (const tr of tracks) {
+        tr.notes = tr.notes.filter(n => !state.selectedNoteIds.has(n.id));
+      }
+      state.selectedNoteIds.clear();
+      renderAll();
+      return;
+    }
+    if (e.key === 'Enter') {
+      state.playhead = 0;
+      document.getElementById('lcdPos').textContent = formatBarsBeats(0);
+      renderAll();
+    }
+  });
+
+  window.addEventListener('resize', renderAll);
+
+  /* ============================================================================
+   * 11. INITIAL BOOTSTRAP
+   * ============================================================================ */
+  function centerScrollOnNotes() {
+    // Frame the full String Quartet range (C2..C5) comfortably on initial load
+    const rect = prCanvas.parentElement.getBoundingClientRect();
+    const targetPitch = 58; // Bb3 center of Violin 1..Cello
+    const rawY = (MAX_PITCH - targetPitch) * state.rowHeight - (rect.height - RULER_H) * 0.5;
+    state.scrollY = Math.max(0, rawY);
+    state.scrollX = 0;
+  }
+
+  // Wait one frame for layout measurement
+  requestAnimationFrame(() => {
+    centerScrollOnNotes();
+    applyLanguage();
+    updateTransportUI();
+    syncZoomSliders();
+    renderAll();
+  });
+})();
+</script>
+</body>
+</html>
